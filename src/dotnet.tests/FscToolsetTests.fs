@@ -74,7 +74,7 @@ type ``Fsc toolset compiler``() =
         Assert.That(DotNetFwk.assetsVersionOf "Rev.Fsc" "{ \"libraries\": { \"rev.fsc/10.0.405.1\": {} } }", Is.EqualTo (Some "10.0.405.1"))
 
     [<Test; Category("Integration")>]
-    member x.``the block's toolset names the compiler and the .NET default FSharp.Core``() =
+    member x.``the block's toolset names the compiler; the .NET default FSharp.Core is the package's``() =
         let fsharp = x.SeedPackage ()
         File.WriteAllText ("a.fs", "module A\nlet a = 1\n")
         match x.Resolve "block" [] (fun () -> fsc { src !!"a.fs"; out (File.make "block.dll"); toolset spec; resolve }) with
@@ -82,7 +82,11 @@ type ``Fsc toolset compiler``() =
         | Choice1Of2 f ->
             Assert.That(norm f.Dependencies.Compiler.Path, Is.EqualTo (fsharp + "/fsc.dll"))
             let fsharpCore = f.Dependencies.References |> List.map (fun r -> norm r.Path) |> List.filter (fun p -> p.EndsWith "/FSharp.Core.dll")
-            Assert.That(fsharpCore, Is.EqualTo [ fsharp + "/FSharp.Core.dll" ], "the compiler's own FSharp.Core, not the SDK's")
+            // not tools/fsharp/FSharp.Core.dll: fsc copies it into the output, and in a published
+            // package it is ReadyToRun for linux-x64
+            let nuget = norm(x.PackageRoot).TrimEnd '/'
+            Assert.That(fsharpCore, Is.EqualTo [ sprintf "%s/fsharp.core/%s/lib/netstandard2.1/FSharp.Core.dll" nuget DotNetFwk.fsharpCoreVersion ],
+                        "the FSharp.Core package, not the compiler's or the SDK's")
 
     [<Test; Category("Integration")>]
     member x.``the block's toolset wins over FSC_TOOLSET``() =
@@ -231,3 +235,52 @@ type ``Fsc toolset revisions``() =
         match x.Run root "fetchoffnone" [ "NUGET_FETCH", "off" ] (fun () -> DotNetFwk.restoreLatestRevision (Some pkgs) packageId "9.0.100") with
         | Choice1Of2 _ -> Assert.Fail "expected a failure with nothing in the folder"
         | Choice2Of2 text -> Assert.That(text, Does.Contain("NUGET_FETCH=off").And.Contain "9.0.100 (any revision)")
+
+/// A compiler package cut from one platform's SDK holds ReadyToRun images for that platform; the
+/// runner runs such a compiler elsewhere with `DOTNET_ReadyToRun=0` (another platform's runtime
+/// refuses to load them). No foreign package here (no offline fixture): the decode is tested on
+/// PE machine values, the check on the SDK's own compiler, which matches the host.
+[<TestFixture>]
+type ``Compiler ReadyToRun platform``() =
+
+    let platform os arch : CompilerRunner.ReadyToRun.Platform = { Os = os; Arch = arch }
+
+    [<Test>]
+    member _.``decode reads the platform from a ReadyToRun PE machine``() =
+        let decode = CompilerRunner.ReadyToRun.decode
+        Assert.That(decode 0xFD1D, Is.EqualTo (Some (platform "linux" "x64")))
+        Assert.That(decode 0xEC20, Is.EqualTo (Some (platform "osx" "arm64")))
+        Assert.That(decode 0x8664, Is.EqualTo (Some (platform "windows" "x64")))
+        Assert.That(decode 0xAA64, Is.EqualTo (Some (platform "windows" "arm64")))
+        Assert.That(decode (0xAA64 ^^^ 0x7B79), Is.EqualTo (Some (platform "linux" "arm64")))
+        Assert.That(decode (0x8664 ^^^ 0x4644), Is.EqualTo (Some (platform "osx" "x64")))
+        Assert.That(decode 0x1234, Is.EqualTo None)
+
+    [<Test>]
+    member _.``the SDK's own fsc.dll is not foreign, an IL-only assembly has no platform``() =
+        let sdkFsc =
+            DotNetFwk.dotnetRoot () |> Option.get
+            |> fun root -> Directory.GetDirectories (root </> "sdk") |> Array.map (fun d -> d </> "FSharp" </> "fsc.dll") |> Array.find File.Exists
+        let host = CompilerRunner.ReadyToRun.host ()
+        Assert.That(CompilerRunner.ReadyToRun.foreignTo host sdkFsc, Is.EqualTo None, sdkFsc)
+        // the test assembly itself is IL-only
+        let self = System.Reflection.Assembly.GetExecutingAssembly().Location
+        Assert.That(CompilerRunner.ReadyToRun.platformOf self, Is.EqualTo None)
+
+    [<Test>]
+    member _.``a foreign ReadyToRun compiler gets DOTNET_ReadyToRun=0 unless it is set``() =
+        let sdkFsc =
+            DotNetFwk.dotnetRoot () |> Option.get
+            |> fun root -> Directory.GetDirectories (root </> "sdk") |> Array.map (fun d -> d </> "FSharp" </> "fsc.dll") |> Array.find File.Exists
+        match CompilerRunner.ReadyToRun.platformOf sdkFsc with
+        | None -> Assert.Ignore "the SDK's fsc.dll is not ReadyToRun here"
+        | Some own ->
+            let elsewhere = if own.Os = "linux" then platform "osx" own.Arch else platform "linux" own.Arch
+            Assert.That(CompilerRunner.ReadyToRun.foreignTo elsewhere sdkFsc, Is.EqualTo (Some own))
+            // on the host: nothing added
+            let env, note = CompilerRunner.ReadyToRun.environmentFor (CompilerRunner.Dotnet sdkFsc) []
+            Assert.That(env, Is.Empty)
+            Assert.That(note, Is.EqualTo None)
+            // native launchers are never touched
+            let env, _ = CompilerRunner.ReadyToRun.environmentFor (CompilerRunner.Native sdkFsc) []
+            Assert.That(env, Is.Empty)

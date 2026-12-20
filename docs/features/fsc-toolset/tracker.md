@@ -7,7 +7,7 @@ One line per item. Status as of 2026-12-20.
 - [x] Packer in PowerShell (`pack.ps1`): entries byte-identical to the Python packer's
 
 - [x] Trial outside the repository: packer, packages for SDK 8.0.428 / 10.0.404 / 11.0.101, the self-build on the package (clean, reproducible, tamper-detected)
-- [x] `Fsc.fs`: `Toolset` field, `parseToolset`, `restoreToolsetCompiler`, `FSC_TOOLSET`; .NET default FSharp.Core from the package
+- [x] `Fsc.fs`: `Toolset` field, `parseToolset`, `restoreToolsetCompiler`, `FSC_TOOLSET`
 - [x] `Dotnet.fsc.fs`: `toolset` operation
 - [x] `HermeticMode.fs`: message 6 names `FSC_TOOLSET`
 - [x] Tests: `FscToolsetTests.fs` (6), `RecordShapeTests.fs`, `HermeticModeTests.fs` message 6
@@ -16,9 +16,12 @@ One line per item. Status as of 2026-12-20.
 ## Open
 
 - [x] `dotnet fsi build.fsx -- -- build test pack`: all green (546 tests in 8 slices)
-- [ ] Owner: the open questions of `brief.md` (id, canonical platform, runtime)
+- [ ] Owner: the open question of `brief.md` (runtime pin)
 - [x] Commit, push, PR to `dev`
 - [x] Revisions: `parseToolset` floats a bare version, `DotNetFwk.restoreLatestRevision` (NuGet floating restore; fetch off: newest present), `normalizeVersion`; tests (feed with two revisions)
+- [x] B: `CompilerRunner.ReadyToRun` (foreign ReadyToRun compiler -> `DOTNET_ReadyToRun=0`), unit tests; trial on macOS with the CI-built linux-x64 package passes
+- [x] Toolset: .NET default FSharp.Core from the FSharp.Core package
+- [x] Docs: wrong cross-platform JIT claim corrected (`brief.md`, `lock.md`), `tasks.md`, release notes
 - [ ] Owner: review, squash-merge
 
 ## Later

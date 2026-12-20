@@ -14,13 +14,14 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
 1. A compiler package, made outside this repository: the `FSharp/` folder of an official SDK,
    byte for byte, under `tools/fsharp/` (no `lib/`; `library-packs/` left out), version = SDK
    version, `provenance.json` with every file's sha256 and the source archive, and
-   `build/<id>.targets` setting `DotnetFscCompilerPath` for MSBuild users. Draft packer and trial:
-   `fsharp-compiler-pack` (a sibling folder, its own repository to be).
+   `build/<id>.targets` setting `DotnetFscCompilerPath` for MSBuild users. Packer and release
+   workflow: https://github.com/OlegZee/xake-fsharp-compiler-pack.
 2. Here: `fsc { toolset "<version>" }` / `FSC_TOOLSET`, as for csc. The compiler is the package's
    `tools/fsharp/fsc.dll`, restored by `DotNetFwk.restorePackage`; the lock records it under
    `$(NuGetPackageRoot)` with its hash, the replay's restore step brings it back (already in
    `Lock.ensureCompilerAvailable` and `Restore`, written for the csc toolset). With a toolset, the
-   .NET default `FSharp.Core` is the package's, next to its `fsc.dll`.
+   .NET default `FSharp.Core` is the `FSharp.Core` package. A compiler that is ReadyToRun for
+   another platform runs with `DOTNET_ReadyToRun=0` (decision B, below).
 
 ## Decisions (owner, 2026-12-14..20)
 
@@ -34,15 +35,26 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
   only, it is fetched once into the package folder; the SDK is needed at most at import).
 - Only F#: C# uses the official `Microsoft.Net.Compilers.Toolset`.
 - The packer is PowerShell (`pack.ps1`), not Python.
+- **B (2026-12-20)**: packages stay the linux-x64 SDK's files byte for byte; Xake runs a compiler
+  that is ReadyToRun for another platform with `DOTNET_ReadyToRun=0`. Rejected: IL-only builds
+  from Microsoft's `Microsoft.FSharp.Compiler` package on the dotnet-tools feed (`fsc.dll`,
+  `fsi.dll` match the SDK's MVIDs, `FSharp.Compiler.Service.dll` and `FSharp.Core.dll` do not:
+  not the SDK's compiler byte for byte), and one package per platform (lock paths would differ by
+  OS).
 
 ## Facts found
 
 - The SDK's `fsc.dll`, `FSharp.Compiler.Service.dll`, `FSharp.Core.dll` are ReadyToRun images for
-  one OS/arch (machine `0xEC20`, osx-arm64, on this Mac) with their IL kept. A package cut from one
-  platform's SDK runs on the others through the JIT, with the same output: the trial's self-build
-  with `DOTNET_ReadyToRun=0` took 10-11 s instead of 7-8 s and gave byte-identical dlls. So one
-  package per version, cut from one canonical platform's archive, gives one hash on every OS (the
-  locks stay equal across OSes); packages cut per machine from installed SDKs would not.
+  one OS/arch (machine `0xEC20` osx-arm64 on this Mac, `0xFD1D` linux-x64 in the CI-built
+  package) with their IL kept. ReadyToRun does not change the output: the self-build with
+  `DOTNET_ReadyToRun=0` gave byte-identical dlls (10-11 s instead of 7-8 s, osx-arm64 package on
+  osx-arm64).
+- An earlier note here said a package cut from one platform runs on the others through the JIT.
+  That was never tested across platforms, and it is wrong: the CI-built linux-x64 10.0.403 package
+  fails on osx-arm64 with `BadImageFormatException` (fsc exit 134), and runs with
+  `DOTNET_ReadyToRun=0` (2026-12-20). With the runner's switch the self-build passes `clean build
+  check` on macOS with that package. Packages cut per machine from installed SDKs would still
+  differ by platform; the published ones all come from the linux-x64 archive.
 - The runtime is not pinned: `fsc.runtimeconfig.json` asks for Microsoft.NETCore.App 10.0.15 with
   the default roll-forward (latest patch). Between two trial runs this machine moved from 10.0.15
   to 10.0.16; the self-build's dlls stayed byte-identical. fsc is always given `--noframework` and

@@ -1177,8 +1177,10 @@ installed -- the prerequisite, then the compiler's path (step 2 below). A lock w
 with a hash there reads and formats unchanged; the hash is ignored, so the lock builds on any
 OS with that SDK. A compiler from a package (`Microsoft.Net.Compilers.Toolset`, `CSC_TOOLSET`;
 `Xake.FSharp.Compiler`, `FSC_TOOLSET`) or a `cscpath` outside the SDK keeps its hash and is
-checked as before. Its bytes are the same on every OS -- the package is one file set, whichever
-platform's SDK it was cut from -- so the hash does not tie the lock to a platform. The SBOM's `tool:fsc` /
+checked as before. Its bytes are the same on every OS -- a published `Xake.FSharp.Compiler` is
+the linux-x64 SDK's files, whatever OS restores it -- so the hash does not tie the lock to a
+platform. Those files are ReadyToRun for linux-x64, so on any other platform the runner starts
+the compiler with `DOTNET_ReadyToRun=0` ([../tasks.md](../tasks.md), fsc), with the same output. The SBOM's `tool:fsc` /
 `tool:csc` component then carries no hash for an SDK compiler.
 
 ### Import: the project decides, msbuild answers

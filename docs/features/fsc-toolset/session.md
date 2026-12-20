@@ -5,8 +5,9 @@ Branch `feature/fsc-toolset` from `dev` at `41fa6e8`, in the worktree `../Xake.D
 
 ## State at 2026-12-20
 
-Committed on `feature/fsc-toolset`, PR to `dev` opened. The trial (packer, packages, the
-self-build on a package) is outside the repository, in `../fsharp-compiler-pack` (its `README.md`).
+Committed on `feature/fsc-toolset`, PR to `dev` opened. The packer and its release workflow are
+https://github.com/OlegZee/xake-fsharp-compiler-pack; the local trial (a clone of this repository
+building itself on a package) is outside the repository, in `../fsharp-compiler-pack`.
 The packer is `pack.ps1` (PowerShell): its package entries are byte-identical to the earlier
 Python packer's; run on PowerShell 7.7.1 (Homebrew, .NET 11) and 7.6.11 (dotnet tool, .NET 10;
 the 7.7.1 dotnet tool crashes on macOS). The deflate bytes differ between those .NET versions.
@@ -24,6 +25,16 @@ the 7.7.1 dotnet tool crashes on macOS). The deflate bytes differ between those 
 - A lock made with `FSC_TOOLSET` alone has no compiler package in its graph (no nupkg sha512);
   the replay still restores it from an empty folder and checks `fsc.dll` (checked on a copy of
   the self-build).
+
+- Decision B (2026-12-20): the CI-built linux-x64 package failed on osx-arm64
+  (`BadImageFormatException`, exit 134). `CompilerRunner.ReadyToRun` reads the compiler's PE
+  header and starts a ReadyToRun image of another platform with `DOTNET_ReadyToRun=0` (an
+  explicit setting is kept). The trial self-build on macOS with the linux-x64 10.0.403 package:
+  `import update-locks clean build check` exit 0, traced `fsc.dll is ReadyToRun for linux-x64;
+  running it with DOTNET_ReadyToRun=0 on osx-arm64`. No repository test with a foreign package
+  (no offline fixture): the decode is unit-tested on machine values.
+- With a toolset the .NET default FSharp.Core is the FSharp.Core package, no longer the compiler
+  package's (a ReadyToRun copy fsc would put into the output).
 
 ## Next step
 

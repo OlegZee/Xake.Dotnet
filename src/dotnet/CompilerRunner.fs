@@ -121,6 +121,80 @@ module internal CompilerRunner =
 
     let private sha256 (path: string) = if File.Exists path then Hash.sha256 path else ""
 
+    /// The platform a ReadyToRun image was compiled for. A compiler package cut from one
+    /// platform's SDK (`Xake.FSharp.Compiler` is linux-x64) carries ReadyToRun images that the
+    /// runtime of another platform refuses to load (`BadImageFormatException`, exit 134) unless
+    /// ReadyToRun is off for the process; the IL then runs through the JIT, with the same output.
+    module ReadyToRun =
+        type Platform = { Os: string; Arch: string }
+            with override p.ToString () = p.Os + "-" + p.Arch
+
+        // the PE machine of a ReadyToRun image is the architecture XOR an OS mask
+        // (`IMAGE_FILE_MACHINE_*`, the runtime's `IMAGE_FILE_MACHINE_NATIVE_OS_OVERRIDE`)
+        let private osMasks = [ "windows", 0; "osx", 0x4644; "linux", 0x7B79; "freebsd", 0xADC4; "netbsd", 0x1993 ]
+        let private arches = [ 0x8664, "x64"; 0xAA64, "arm64"; 0x14C, "x86"; 0x1C4, "arm" ]
+
+        /// The platform a ReadyToRun image's PE machine value names, if any. Pure.
+        let decode (machine: int) : Platform option =
+            osMasks |> List.tryPick (fun (os, mask) ->
+                arches |> List.tryPick (fun (m, arch) -> if m = (machine ^^^ mask) then Some { Os = os; Arch = arch } else None))
+
+        /// The platform `dll` is ReadyToRun for; `None` for an IL-only image or a file that is
+        /// not a readable managed image.
+        let platformOf (dll: string) : Platform option =
+            try
+                use pe = new System.Reflection.PortableExecutable.PEReader (File.OpenRead dll)
+                let headers = pe.PEHeaders
+                if isNull headers.CorHeader || headers.CorHeader.ManagedNativeHeaderDirectory.Size = 0 then None
+                else decode (int headers.CoffHeader.Machine)
+            with _ -> None
+
+        /// The platform this process runs on, in the same terms.
+        let host () : Platform =
+#if NETFRAMEWORK
+            { Os = "windows"; Arch = (if System.Environment.Is64BitOperatingSystem then "x64" else "x86") }
+#else
+            let ri = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform
+            let os =
+                if ri System.Runtime.InteropServices.OSPlatform.Windows then "windows"
+                elif ri System.Runtime.InteropServices.OSPlatform.OSX then "osx"
+                elif ri System.Runtime.InteropServices.OSPlatform.Linux then "linux"
+                elif ri (System.Runtime.InteropServices.OSPlatform.Create "FREEBSD") then "freebsd"
+                else "unknown"
+            let arch =
+                match System.Runtime.InteropServices.RuntimeInformation.OSArchitecture with
+                | System.Runtime.InteropServices.Architecture.X64 -> "x64"
+                | System.Runtime.InteropServices.Architecture.Arm64 -> "arm64"
+                | System.Runtime.InteropServices.Architecture.X86 -> "x86"
+                | System.Runtime.InteropServices.Architecture.Arm -> "arm"
+                | other -> string other
+            { Os = os; Arch = arch }
+#endif
+
+        /// The platform of `dll` when it is ReadyToRun for another platform than `host`.
+        let foreignTo (host: Platform) (dll: string) : Platform option =
+            match platformOf dll with
+            | Some p when p <> host -> Some p
+            | _ -> None
+
+        /// `DOTNET_ReadyToRun=0` for a compiler that is ReadyToRun for another platform, unless
+        /// the plan's environment or this process's sets `DOTNET_ReadyToRun` already; with the
+        /// note to trace. Nothing for an IL-only or a native compiler.
+        let environmentFor (launch: Launch) (environment: (string * string) list) =
+            match launch with
+            | Native _ -> [], None
+            | Dotnet dll ->
+                let explicitly =
+                    environment |> List.exists (fun (k, _) -> System.String.Equals (k, "DOTNET_ReadyToRun", System.StringComparison.OrdinalIgnoreCase))
+                    || not (isNull (System.Environment.GetEnvironmentVariable "DOTNET_ReadyToRun"))
+                if explicitly then [], None else
+                let here = host ()
+                match foreignTo here dll with
+                | Some target ->
+                    [ "DOTNET_ReadyToRun", "0" ],
+                    Some (sprintf "%s is ReadyToRun for %O; running it with DOTNET_ReadyToRun=0 on %O" (Path.GetFileName dll) target here)
+                | None -> [], None
+
     /// Parses a jobs value: a positive integer is the limit; empty or `0` is unlimited
     /// (`Ok None`); anything else is `Error`.
     let parseJobs (value: string) : Result<int option, string> =
@@ -177,6 +251,10 @@ module internal CompilerRunner =
             match plan.ClientSwitchesNote with
             | Some note -> do! trace Debug "%s" note
             | None -> ()
+            let readyToRunEnv, readyToRunNote = ReadyToRun.environmentFor plan.Launch plan.Environment
+            match readyToRunNote with
+            | Some note -> do! trace Info "%s" note
+            | None -> ()
             let tool, commandLineArgs =
                 commandLine plan.Launch (plan.ClientSwitches @ plan.Leading @ [ "@" + rspFile ])
 
@@ -203,7 +281,7 @@ module internal CompilerRunner =
                     shell {
                         cmd tool
                         args commandLineArgs
-                        envs plan.Environment
+                        envs (plan.Environment @ readyToRunEnv)
                         // `dotnet build` runs the compiler with cwd = the project's directory;
                         // some inputs are resolved against it rather than against an argument
                         // (an XML-doc `<include file='../..'>` path, CS1589)

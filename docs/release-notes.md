@@ -21,8 +21,12 @@ for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
   `NUGET_FETCH=off`: the newest in the package folder); `"10.0.405.1"` or `"10.0.405.0"` is exact.
   A lock records the resolved revision; `update-locks` may move it to a newer one.
   `DotNetFwk.restoreLatestRevision` and `DotNetFwk.normalizeVersion` are the primitives.
-- With a toolset, the default `FSharp.Core` of a .NET target is the package's (next to its
-  `fsc.dll`), as the SDK's is without one.
+- A compiler that is ReadyToRun for another platform (a published compiler package is
+  linux-x64) is started with `DOTNET_ReadyToRun=0`, read from its PE header; without it another
+  platform's runtime refuses to load it (exit 134). An explicit `DOTNET_ReadyToRun` is kept.
+- With a toolset, the default `FSharp.Core` of a .NET target is the `FSharp.Core` package (as with
+  `FSHARP_CORE_VERSION`), never the compiler package's ReadyToRun copy, which fsc would copy into
+  the output.
 - `HERMETIC=on` message 6 (fsc from an unpinned SDK) names `FSC_TOOLSET` as the other way out.
 - `FscSettingsType` has a new field, `Toolset` (after `FscVersion`); a script that builds the
   record with `FscSettings with ...` is unaffected.

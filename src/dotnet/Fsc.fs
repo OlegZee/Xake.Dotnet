@@ -343,10 +343,10 @@ module Fsc =
     /// framework (`net10.0` for SDK 10.0.x). The default `FSharp.Core` is the `FSharp.Core`
     /// package at `FSHARP_CORE_VERSION`, else `DotNetFwk.fsharpCoreVersion`, for netstandard
     /// and .NET Framework (`DotNetFwk.fsharpCoreReference`); for .NET, the same package
-    /// (`lib/netstandard2.1`) when `FSHARP_CORE_VERSION` is set, else the SDK's own (next to
-    /// `fsc.dll`). Every reference, the defaulted ones included, is
-    /// recorded like any other. The compiler is `tools/fsharp/fsc.dll` of the `toolset` package
-    /// (else `FSC_TOOLSET`), and its `FSharp.Core.dll` the .NET default; without one, the SDK's
+    /// (`lib/netstandard2.1`) when `FSHARP_CORE_VERSION` is set or a toolset names the
+    /// compiler, else the SDK's own (next to `fsc.dll`). Every reference, the defaulted ones
+    /// included, is recorded like any other. The compiler is `tools/fsharp/fsc.dll` of the
+    /// `toolset` package (else `FSC_TOOLSET`); without one, the SDK's
     /// `fsc.dll` (`DotNetFwk.fscCompiler`);
     /// on the other providers, `FscTool` with `fscver`/`FSCVER`. A `.resx` resource becomes
     /// a permanent `(resx, .resources)` pair under `obj/xake/<name>/`, as for csc. With no
@@ -454,11 +454,15 @@ module Fsc =
                         return Some dll
                     }
 
-            // FSharp.Core unless the settings reference one: for .NET the compiler's own (next to
-            // fsc.dll -- the SDK's, or the toolset package's -- the version the compiler is built
-            // with and what `dotnet build` picks by default) unless FSHARP_CORE_VERSION is set;
-            // for netstandard and .NET Framework, and for .NET with FSHARP_CORE_VERSION set, the FSharp.Core package at a pinned
-            // version (`DotNetFwk.fsharpCoreReference`), restored into the build's package folder
+            // FSharp.Core unless the settings reference one: for .NET the SDK's own (next to its
+            // fsc.dll, the version the compiler is built with and what `dotnet build` picks by
+            // default) unless FSHARP_CORE_VERSION is set or a toolset names the compiler; for
+            // netstandard and .NET Framework, for .NET with FSHARP_CORE_VERSION set, and for .NET
+            // with a toolset, the FSharp.Core package at a pinned version
+            // (`DotNetFwk.fsharpCoreReference`), restored into the build's package folder. Not the
+            // toolset package's `tools/fsharp/FSharp.Core.dll`: fsc copies the referenced
+            // FSharp.Core next to the output, and that one is ReadyToRun for the platform the
+            // package was cut from (linux-x64), which another platform's runtime refuses to load
             let hasFSharpCore =
                 refsNamed "FSharp.Core.dll" || (globalRefs |> List.exists (fileNamed "FSharp.Core.dll"))
             let! fsharpCoreVar =
@@ -470,10 +474,8 @@ module Fsc =
                     }
             let! defaultFSharpCore =
                 if hasFSharpCore then recipe { return [] }
-                elif isNetcore && Option.isNone fsharpCoreVar then
-                    match toolsetCompiler with
-                    | Some dll -> recipe { return [ Path.GetDirectoryName dll </> "FSharp.Core.dll" ] }
-                    | None -> recipe { return DotNetFwk.sdkFSharpCore targetFwkInfo |> Option.toList }
+                elif isNetcore && Option.isNone fsharpCoreVar && Option.isNone toolsetCompiler then
+                    recipe { return DotNetFwk.sdkFSharpCore targetFwkInfo |> Option.toList }
                 else
                     recipe {
                         let! dll = DotNetFwk.fsharpCoreReference targetFramework
