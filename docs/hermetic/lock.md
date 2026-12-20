@@ -1178,9 +1178,9 @@ with a hash there reads and formats unchanged; the hash is ignored, so the lock 
 OS with that SDK. A compiler from a package (`Microsoft.Net.Compilers.Toolset`, `CSC_TOOLSET`;
 `Xake.FSharp.Compiler`, `FSC_TOOLSET`) or a `cscpath` outside the SDK keeps its hash and is
 checked as before. Its bytes are the same on every OS -- a published `Xake.FSharp.Compiler` is
-the linux-x64 SDK's files, whatever OS restores it -- so the hash does not tie the lock to a
-platform. Those files are ReadyToRun for linux-x64, so on any other platform the runner starts
-the compiler with `DOTNET_ReadyToRun=0` ([../tasks.md](../tasks.md), fsc), with the same output. The SBOM's `tool:fsc` /
+the win-x64 SDK's files, whatever OS restores it -- so the hash does not tie the lock to a
+platform. Those files are ReadyToRun for win-x64, so on Linux and macOS the runner starts the
+compiler with `DOTNET_ReadyToRun=0` ([../tasks.md](../tasks.md), fsc), with the same output. The SBOM's `tool:fsc` /
 `tool:csc` component then carries no hash for an SDK compiler.
 
 ### Import: the project decides, msbuild answers

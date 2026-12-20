@@ -262,7 +262,7 @@ itself pins) or the script variable `FSHARP_CORE_VERSION`, its `lib/netstandard2
 `toolset` names the compiler, else the SDK's (next to `fsc.dll`, the version the compiler ships
 with; `HERMETIC=on` requires the variable or `toolset`, since the SDK's file cannot be restored).
 Never the toolset package's own `FSharp.Core.dll`: fsc copies the referenced one next to the
-output, and the package's is ReadyToRun for linux-x64. The package build
+output, and the package's is ReadyToRun for win-x64. The package build
 references `netstandard 2.0.0.0`, so a .NET Framework target also gets a type-forwarding
 `netstandard.dll`: the reference assemblies' own `Facades/netstandard.dll` from 4.7.1 on, below
 that the one in the `Microsoft.NET.Build.Extensions` 2.2.101 package
@@ -307,12 +307,13 @@ otherwise the replay restores it by id and version and checks `fsc.dll` against 
 not the nupkg (as for the csc toolset and reference packs). `toolset` replaces the compiler
 only: references and environment variables still come from the target framework.
 
-A published compiler package holds the SDK's linux-x64 files, which are ReadyToRun images for
-linux-x64. Another platform's runtime refuses to load them (`BadImageFormatException`, fsc exits
+A published compiler package holds the SDK's win-x64 files, which are ReadyToRun images for
+win-x64. The runtime of Linux or macOS refuses to load them (`BadImageFormatException`, fsc exits
 with 134) unless ReadyToRun is off for the process; the IL then runs through the JIT, with the
-same output, the start is slower. So the runner reads the compiler's PE header and, for a
+same output, the start is slower. (win-x64 because Windows refuses another platform's images
+even with ReadyToRun off; Windows on arm64 cannot run the x64 images at all.) So the runner reads the compiler's PE header and, for a
 ReadyToRun image of another platform than the machine's, starts it with `DOTNET_ReadyToRun=0`
-(traced: `fsc.dll is ReadyToRun for linux-x64; running it with DOTNET_ReadyToRun=0 on
+(traced: `fsc.dll is ReadyToRun for win-x64; running it with DOTNET_ReadyToRun=0 on
 osx-arm64`); an explicit `DOTNET_ReadyToRun` in the environment is left alone. MSBuild users of
 the package's `build/` targets on such a platform set `DOTNET_ReadyToRun=0` themselves: the F#
 targets pass no environment to the `Fsc` task. There is no

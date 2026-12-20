@@ -122,7 +122,7 @@ module internal CompilerRunner =
     let private sha256 (path: string) = if File.Exists path then Hash.sha256 path else ""
 
     /// The platform a ReadyToRun image was compiled for. A compiler package cut from one
-    /// platform's SDK (`Xake.FSharp.Compiler` is linux-x64) carries ReadyToRun images that the
+    /// platform's SDK (`Xake.FSharp.Compiler` is win-x64) carries ReadyToRun images that the
     /// runtime of another platform refuses to load (`BadImageFormatException`, exit 134) unless
     /// ReadyToRun is off for the process; the IL then runs through the JIT, with the same output.
     module ReadyToRun =

@@ -462,7 +462,7 @@ module Fsc =
             // (`DotNetFwk.fsharpCoreReference`), restored into the build's package folder. Not the
             // toolset package's `tools/fsharp/FSharp.Core.dll`: fsc copies the referenced
             // FSharp.Core next to the output, and that one is ReadyToRun for the platform the
-            // package was cut from (linux-x64), which another platform's runtime refuses to load
+            // package was cut from (win-x64), which another platform's runtime refuses to load
             let hasFSharpCore =
                 refsNamed "FSharp.Core.dll" || (globalRefs |> List.exists (fileNamed "FSharp.Core.dll"))
             let! fsharpCoreVar =

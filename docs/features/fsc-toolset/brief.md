@@ -27,7 +27,7 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
 
 - Package `Xake.FSharp.Compiler`; packer repository `OlegZee/xake-fsharp-compiler-pack`; a
   package is published by a GitHub release whose tag is its version (a prerelease builds and
-  attaches, the release publishes); packages cut from the linux-x64 archive; PowerShell pinned.
+  attaches, the release publishes); packages cut from the win-x64 archive; PowerShell pinned.
 - Revisions: a fourth version part fixes the packaging only (same `tools/fsharp/`). `toolset
   "10.0.405"` takes the newest revision, `"10.0.405.1"` / `"10.0.405.0"` exactly that one.
 
@@ -35,12 +35,17 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
   only, it is fetched once into the package folder; the SDK is needed at most at import).
 - Only F#: C# uses the official `Microsoft.Net.Compilers.Toolset`.
 - The packer is PowerShell (`pack.ps1`), not Python.
-- **B (2026-12-20)**: packages stay the linux-x64 SDK's files byte for byte; Xake runs a compiler
+- **B (2026-12-20)**: packages stay one platform's SDK files byte for byte; Xake runs a compiler
   that is ReadyToRun for another platform with `DOTNET_ReadyToRun=0`. Rejected: IL-only builds
   from Microsoft's `Microsoft.FSharp.Compiler` package on the dotnet-tools feed (`fsc.dll`,
   `fsi.dll` match the SDK's MVIDs, `FSharp.Compiler.Service.dll` and `FSharp.Core.dll` do not:
   not the SDK's compiler byte for byte), and one package per platform (lock paths would differ by
   OS).
+- **win-x64 as the source (2026-12-20)**: linux-x64 images do not load on Windows even with
+  `DOTNET_ReadyToRun=0` (its loader checks the machine type); win-x64 images run natively on
+  win-x64 and load on Linux and macOS with it. The CI smoke: 10.0.403 cut from win-x64 gave the
+  same `smoke.dll` (`0237f1aa…`) on win-x64, linux-x64, linux-arm64 and osx-arm64, and so did the
+  linux-x64 cut on osx-arm64.
 
 ## Facts found
 
@@ -54,7 +59,7 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
   fails on osx-arm64 with `BadImageFormatException` (fsc exit 134), and runs with
   `DOTNET_ReadyToRun=0` (2026-12-20). With the runner's switch the self-build passes `clean build
   check` on macOS with that package. Packages cut per machine from installed SDKs would still
-  differ by platform; the published ones all come from the linux-x64 archive.
+  differ by platform; the published ones all come from the win-x64 archive.
 - The runtime is not pinned: `fsc.runtimeconfig.json` asks for Microsoft.NETCore.App 10.0.15 with
   the default roll-forward (latest patch). Between two trial runs this machine moved from 10.0.15
   to 10.0.16; the self-build's dlls stayed byte-identical. fsc is always given `--noframework` and
