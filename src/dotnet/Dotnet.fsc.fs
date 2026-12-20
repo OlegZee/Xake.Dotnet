@@ -45,6 +45,9 @@ module FscBuilder =
         [<CustomOperation("doc")>]       member __.Doc(s:FscSettingsType, value) =       {s with Doc = Some value}
         /// <summary>Uses a specific F# compiler version</summary>
         [<CustomOperation("fscver")>]    member __.FscVer(s:FscSettingsType, value) =    {s with FscVersion = Some value}
+        /// <summary>Takes `fsc.dll` from the compiler package `Xake.FSharp.Compiler/&lt;version&gt;`
+        /// (or `&lt;id&gt;/&lt;version&gt;`), fetched into the package folder; overrides `FSC_TOOLSET`.</summary>
+        [<CustomOperation("toolset")>]   member __.Toolset(s:FscSettingsType, value: string) = {s with Toolset = Some value}
         /// <summary>Does not reference the default CLI assemblies</summary>
         [<CustomOperation("noframework")>] member __.NoFramework(s:FscSettingsType) =   {s with NoFramework = true}
         /// <summary>Turns tailcall generation off</summary>

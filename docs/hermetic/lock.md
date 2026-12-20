@@ -1175,8 +1175,10 @@ linux x64, so a hash would tie the lock to one platform. Their identity is the S
 `Lock.withoutSdkCompilerHash`, before `Csc.run`/`Fsc.run`); what is checked is that the SDK is
 installed -- the prerequisite, then the compiler's path (step 2 below). A lock written by 0.2
 with a hash there reads and formats unchanged; the hash is ignored, so the lock builds on any
-OS with that SDK. A compiler from a package (`Microsoft.Net.Compilers.Toolset`, `CSC_TOOLSET`)
-or a `cscpath` outside the SDK keeps its hash and is checked as before. The SBOM's `tool:fsc` /
+OS with that SDK. A compiler from a package (`Microsoft.Net.Compilers.Toolset`, `CSC_TOOLSET`;
+`Xake.FSharp.Compiler`, `FSC_TOOLSET`) or a `cscpath` outside the SDK keeps its hash and is
+checked as before. Its bytes are the same on every OS -- the package is one file set, whichever
+platform's SDK it was cut from -- so the hash does not tie the lock to a platform. The SBOM's `tool:fsc` /
 `tool:csc` component then carries no hash for an SDK compiler.
 
 ### Import: the project decides, msbuild answers

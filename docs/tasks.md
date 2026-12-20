@@ -240,6 +240,7 @@ referenced implicitly, so this too needs nothing but the SDK, on any OS:
 | `notailcalls` | -- | `--tailcalls-` |
 | `noframework` | -- | kept for compatibility; `--noframework` is always passed now |
 | `fscver` | `string` | compiler version, Windows registry provider only (also `FSCVER`) |
+| `toolset` | `string` | the compiler from a package instead of the SDK: `<version>` of `Xake.FSharp.Compiler`, or `<id>/<version>` (also `FSC_TOOLSET`); see below |
 | `platform` | `TargetPlatform` | recorded, not passed to fsc (it never was) |
 | `args` | `string list` | extra arguments, appended last |
 | `nofailonerror` | -- | a compile error does not fail the build |
@@ -258,8 +259,9 @@ Framework the `FSharp.Core` NuGet package at `DotNetFwk.fsharpCoreVersion` (8.0.
 itself pins) or the script variable `FSHARP_CORE_VERSION`, its `lib/netstandard2.0` build
 (`lib/netstandard2.1` for netstandard2.1), restored into the package cache on first use; for a
 .NET target the same package's `lib/netstandard2.1` build when `FSHARP_CORE_VERSION` is set,
-else the SDK's (next to `fsc.dll`, the version the compiler ships with; `HERMETIC=on` requires
-the variable, since the SDK's file cannot be restored). The package build
+else the compiler's own (next to `fsc.dll`, the version the compiler ships with: the toolset
+package's with `toolset`, else the SDK's; `HERMETIC=on` requires the variable or `toolset`, since
+the SDK's file cannot be restored). The package build
 references `netstandard 2.0.0.0`, so a .NET Framework target also gets a type-forwarding
 `netstandard.dll`: the reference assemblies' own `Facades/netstandard.dll` from 4.7.1 on, below
 that the one in the `Microsoft.NET.Build.Extensions` 2.2.101 package
@@ -280,8 +282,16 @@ fsc creates the directory of `--out` and the task that of `doc`.
 symbol named `A;B`, so the task emits a separate `--define:` for each.
 
 The compiler is the SDK's `<sdk>/FSharp/fsc.dll` (the SDK a `global.json` in or above the project
-root selects), started as `dotnet fsc.dll`. There is no `fscpath`, and `fscver`/`FSCVER` only
-matter to the Windows registry provider (an installed full-framework `fsc.exe`, untested).
+root selects), started as `dotnet fsc.dll`, unless `toolset` (else the script variable
+`FSC_TOOLSET`) names a compiler package: then it is that package's `tools/fsharp/fsc.dll`, restored
+into the build's package folder when missing (`DotNetFwk.restorePackage`), and its lock entry
+carries the file's hash like any package file. A compiler package is the `FSharp/` folder of an
+official .NET SDK, unchanged, under `tools/fsharp/` (`Xake.FSharp.Compiler`, version = the SDK
+version; `<id>/<version>` names another package of that shape; none is published yet, so it
+comes from a local feed). `toolset` replaces the compiler
+only: references and environment variables still come from the target framework. There is no
+`fscpath`, and `fscver`/`FSCVER` only matter to the Windows registry provider (an installed
+full-framework `fsc.exe`, untested).
 
 ### Record syntax: `Fsc.compile`
 

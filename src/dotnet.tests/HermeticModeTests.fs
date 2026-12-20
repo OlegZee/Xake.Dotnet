@@ -165,7 +165,7 @@ type ``Hermetic mode``() =
         let text = fscIn x.TestOptions root "m5" (without ["FSHARP_CORE_VERSION"] (fullVars root)) |> failure
         let fsharpCore = dotnet () </> "sdk" </> sdk </> "FSharp" </> "FSharp.Core.dll"
         Assert.That(text, Does.Contain (sprintf "'m5': HERMETIC=on: the default FSharp.Core %s comes from the .NET SDK; set FSHARP_CORE_VERSION to take the FSharp.Core package, or reference an FSharp.Core.dll" fsharpCore))
-        Assert.That(text, Does.Not.Contain "fsc has no NuGet package", "the exact pin covers the compiler")
+        Assert.That(text, Does.Not.Contain "fsc from the .NET SDK", "the exact pin covers the compiler")
 
     [<Test; Category("Integration")>]
     member x.``message 6: fsc without an exact global.json pin``() =
@@ -173,7 +173,7 @@ type ``Hermetic mode``() =
         let text = fscIn x.TestOptions root "m6" (fullVars root) |> failure
         let pinFile = root </> "global.json"
         let sdk = installedSdks () |> List.last   // latestMajor: the newest
-        Assert.That(text, Does.Contain (sprintf "'m6': HERMETIC=on: fsc has no NuGet package, so the .NET SDK is a prerequisite and must be pinned exactly (found: 8.0.100 rollForward:latestMajor (%s)); pin it in global.json: { \"sdk\": { \"version\": \"%s\", \"rollForward\": \"disable\" } }" pinFile sdk))
+        Assert.That(text, Does.Contain (sprintf "'m6': HERMETIC=on: fsc from the .NET SDK makes the SDK a prerequisite, which must be pinned exactly (found: 8.0.100 rollForward:latestMajor (%s)); pin it in global.json: { \"sdk\": { \"version\": \"%s\", \"rollForward\": \"disable\" } }, or set FSC_TOOLSET (or toolset in the fsc block) to take fsc from a compiler package" pinFile sdk))
 
     [<Test; Category("Integration")>]
     member x.``message 7: the pinned SDK is not installed``() =

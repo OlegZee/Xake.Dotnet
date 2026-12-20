@@ -1,0 +1,22 @@
+# Session: fsc-toolset
+
+Branch `feature/fsc-toolset` from `dev` at `41fa6e8`, in the worktree `../Xake.Dotnet-fsc-toolset`
+(the main checkout stays on `dev`). Goal and decisions: `brief.md`.
+
+## State at 2026-12-20
+
+Committed on `feature/fsc-toolset`, PR to `dev` opened. The trial (packer, packages, the
+self-build on a package) is outside the repository, in `../fsharp-compiler-pack` (its `README.md`).
+The packer is `pack.ps1` (PowerShell): its package entries are byte-identical to the earlier
+Python packer's; run on PowerShell 7.7.1 (Homebrew, .NET 11) and 7.6.11 (dotnet tool, .NET 10;
+the 7.7.1 dotnet tool crashes on macOS). The deflate bytes differ between those .NET versions.
+
+- `Fsc.fs` +60: `toolset` / `FSC_TOOLSET` resolved before the FSharp.Core default; the compiler
+  path order is toolset, then the SDK's `fsc.dll`, then the other providers.
+- Tests: the package is made by copying the SDK's `FSharp/` folder into the test's package folder
+  as `Test.FSharp.Compiler/1.0.0-test` (no network).
+- `dotnet fsi build.fsx -- -- build test pack`: all green, 546 tests in 8 slices.
+
+## Next step
+
+CI on the PR, then the owner's review and the open questions in `brief.md`.

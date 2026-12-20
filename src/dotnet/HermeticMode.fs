@@ -125,7 +125,7 @@ module HermeticMode =
                     Some (sprintf "%sglobal.json (%s) pins the .NET SDK %s, but '%s' does not have it; install it (dotnet-install --version %s --install-dir %s)"
                             prefix file pinned root pinned root)
                 | pin ->
-                    Some (sprintf "%sfsc has no NuGet package, so the .NET SDK is a prerequisite and must be pinned exactly (found: %s); pin it in global.json: { \"sdk\": { \"version\": \"%s\", \"rollForward\": \"disable\" } }"
+                    Some (sprintf "%sfsc from the .NET SDK makes the SDK a prerequisite, which must be pinned exactly (found: %s); pin it in global.json: { \"sdk\": { \"version\": \"%s\", \"rollForward\": \"disable\" } }, or set FSC_TOOLSET (or toolset in the fsc block) to take fsc from a compiler package"
                             prefix (DotNetFwk.globalJsonPinText pin) v)
             | Compiler "csc", Some _ ->
                 Some (sprintf "%sthe compiler %s comes from the .NET SDK; set CSC_TOOLSET (or toolset in the csc block) to take csc from the Microsoft.Net.Compilers.Toolset package" prefix path)

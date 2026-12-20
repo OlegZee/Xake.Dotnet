@@ -364,7 +364,7 @@ returns the folder with `ScriptVariable` in both cases.
 **Prerequisites.** A prerequisite is an input the environment must provide, which no restore
 step fetches, checked up front. There is exactly one kind: the **.NET SDK at an exact version**
 (`dotnet-sdk <v>`), covering `<dotnetRoot>/sdk/<v>/` and nothing else (not `packs/`). It is
-allowed only for fsc's compiler (there is no NuGet F# compiler), and only when the `global.json`
+allowed only for fsc's compiler from the SDK (`FSC_TOOLSET` takes it from a package instead), and only when the `global.json`
 that applies to the project root pins it exactly, `{ "sdk": { "version": "<v>", "rollForward":
 "disable" } }`; any other pin means the SDK depends on the machine. A composed csc never needs
 it (`CSC_TOOLSET`). `DotNetFwk.globalJsonPin` reads the pin, `DotNetFwk.sdkPrerequisite root path`
@@ -378,7 +378,7 @@ SDK pin ([hermetic/lock.md](hermetic/lock.md#hermetic-mode)).
 |---|---|---|
 | Package folder | script variable `NUGET_PACKAGES` | `'<name>': HERMETIC=on needs a package folder of the build's own: set the NUGET_PACKAGES script variable (...)` |
 | csc compiler | `CSC_TOOLSET` (or `toolset` in the block) | `... the compiler <path> comes from the .NET SDK; set CSC_TOOLSET (...)` |
-| fsc compiler | `global.json` exact pin; the SDK is the prerequisite | `... fsc has no NuGet package, so the .NET SDK is a prerequisite and must be pinned exactly (found: <pin>); pin it in global.json: ...`; a pinned SDK that is not installed: `... global.json (<file>) pins the .NET SDK <v>, but '<root>' does not have it; install it (dotnet-install --version <v> --install-dir <root>)` |
+| fsc compiler | `FSC_TOOLSET` (or `toolset` in the block); else a `global.json` exact pin, the SDK being the prerequisite | `... fsc from the .NET SDK makes the SDK a prerequisite, which must be pinned exactly (found: <pin>); pin it in global.json: ..., or set FSC_TOOLSET (...)`; a pinned SDK that is not installed: `... global.json (<file>) pins the .NET SDK <v>, but '<root>' does not have it; install it (dotnet-install --version <v> --install-dir <root>)` |
 | `netN.0` references | a `NETCORE_REF_VERSION` entry for that major.minor | `... the reference assemblies for net10.0 come from <packs path> under the .NET SDK; add a 10.0 version to NETCORE_REF_VERSION (this SDK bundles 10.0.12)` (once per framework) |
 | `netstandard2.0` / `netstandard2.1` references | `NETStandard.Library` / `NETStandard.Library.Ref` packages | nothing to do |
 | .NET Framework references | `Microsoft.NETFramework.ReferenceAssemblies.<moniker>` | nothing to do |

@@ -1089,10 +1089,11 @@ module CscLockBuilder =
 /// <code>
 /// fsc { targetfwk "net8.0"; src !!"*.fs"; out (File.make "lib.dll"); lock "locks/lib.json" }
 /// </code>
-/// The F# compiler is the SDK's own `fsc.dll`: pin the SDK (`global.json`, `rollForward:
-/// disable`) and the lock records it as a `dotnet-sdk` prerequisite (`Lock.Prerequisite`),
-/// checked before every replay; without the pin the recording warns, and the lock only
-/// builds where that SDK is installed.
+/// The F# compiler is the SDK's own `fsc.dll` unless `toolset`/`FSC_TOOLSET` takes it from a
+/// compiler package (hashed in the lock like any package file). From the SDK: pin the SDK
+/// (`global.json`, `rollForward: disable`) and the lock records it as a `dotnet-sdk`
+/// prerequisite (`Lock.Prerequisite`), checked before every replay; without the pin the
+/// recording warns, and the lock only builds where that SDK is installed.
 [<AutoOpen>]
 module FscLockBuilder =
     type FscSettingsBuilder with

@@ -1,0 +1,28 @@
+# Tracker: fsc-toolset
+
+One line per item. Status as of 2026-12-20.
+
+## Done
+
+- [x] Packer in PowerShell (`pack.ps1`): entries byte-identical to the Python packer's
+
+- [x] Trial outside the repository: packer, packages for SDK 8.0.428 / 10.0.404 / 11.0.101, the self-build on the package (clean, reproducible, tamper-detected)
+- [x] `Fsc.fs`: `Toolset` field, `parseToolset`, `restoreToolsetCompiler`, `FSC_TOOLSET`; .NET default FSharp.Core from the package
+- [x] `Dotnet.fsc.fs`: `toolset` operation
+- [x] `HermeticMode.fs`: message 6 names `FSC_TOOLSET`
+- [x] Tests: `FscToolsetTests.fs` (6), `RecordShapeTests.fs`, `HermeticModeTests.fs` message 6
+- [x] Docs: `tasks.md`, `dotnet-build.md`, `hermetic/hermetic-mode.md`, `hermetic/lock.md`, release notes "Unreleased"
+
+## Open
+
+- [x] `dotnet fsi build.fsx -- -- build test pack`: all green (546 tests in 8 slices)
+- [ ] Owner: the open questions of `brief.md` (id, canonical platform, runtime)
+- [x] Commit, push, PR to `dev`
+- [ ] Owner: review, squash-merge
+
+## Later
+
+- The fsc self-build (`build.fsc.fsx`) on `FSC_TOOLSET` once a compiler package is published
+  (its locks then stop naming SDK 10.0.403).
+- `Project.import` already records a package compiler when a project sets `DotnetFscCompilerPath`
+  from the package's `build/` targets; not covered by a test here.

@@ -6,6 +6,22 @@ was the package `Xake.Hermetic.Dotnet` (up to 0.10.0), is in
 [Xake's release notes](https://github.com/OlegZee/Xake/blob/master/docs/release-notes.md) and,
 for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
 
+## Unreleased
+
+- **The F# compiler from a package: `fsc { toolset "<version>" }`, the script variable
+  `FSC_TOOLSET`**, the twin of `csc { toolset }`. The compiler is `tools/fsharp/fsc.dll` of the
+  package `Xake.FSharp.Compiler/<version>` (or `<id>/<version>`), restored into the build's package
+  folder; a lock records it under `$(NuGetPackageRoot)` with its hash, and a replay restores it
+  like any other package. The package is the `FSharp/` folder of an official .NET SDK, unchanged;
+  its version is the SDK version. A lock no longer needs the SDK that recorded it for fsc, and
+  `HERMETIC=on` accepts fsc without an exact `global.json` pin. No such package is published
+  yet (the id `Xake.FSharp.Compiler` is a draft): until one is, the package comes from a local feed.
+- With a toolset, the default `FSharp.Core` of a .NET target is the package's (next to its
+  `fsc.dll`), as the SDK's is without one.
+- `HERMETIC=on` message 6 (fsc from an unpinned SDK) names `FSC_TOOLSET` as the other way out.
+- `FscSettingsType` has a new field, `Toolset` (after `FscVersion`); a script that builds the
+  record with `FscSettings with ...` is unaffected.
+
 ## 5.0.0 (2026-11-21)
 
 `Xake.Dotnet` 5 runs on the Xake 5 engine: the package depends on `Xake [5.0.0, 6.0)`, the
