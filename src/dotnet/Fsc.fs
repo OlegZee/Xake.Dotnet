@@ -37,7 +37,8 @@ module FscTypes =
         FscVersion: string option
         /// Compiler package (`toolset`): `<version>` of `Xake.FSharp.Compiler`, or
         /// `<id>/<version>` of another package of that shape (`tools/fsharp/fsc.dll`, the
-        /// SDK's `FSharp/` folder unchanged). The compiler comes from the package folder instead
+        /// SDK's `FSharp/` folder unchanged); `10.0.405` is its newest revision, `10.0.405.1`
+        /// (or `10.0.405.0`) exactly that one. The compiler comes from the package folder instead
         /// of the SDK. `None` inherits the script variable `FSC_TOOLSET`; unset or empty: the
         /// SDK's `fsc.dll`.
         Toolset: string option
@@ -286,19 +287,39 @@ module Fsc =
     /// (the SDK's `FSharp/` folder under `tools/fsharp/`).
     let toolsetPackageId = "Xake.FSharp.Compiler"
 
-    /// `<id>/<version>`, or a bare `<version>` of `toolsetPackageId`, as `(id, version)`.
-    let internal parseToolset (spec: string) =
-        match spec.Trim().Split '/' with
-        | [| id; v |] when id.Trim() <> "" && v.Trim() <> "" -> id.Trim(), v.Trim()
-        | [| v |] when v <> "" -> toolsetPackageId, v
-        | _ -> failwithf "fsc toolset '%s': expected <version> or <package id>/<version>" spec
+    /// The version part of a `toolset` spec.
+    type ToolsetVersion =
+        /// `<major>.<minor>.<patch>`: the newest published revision (`<v>` or `<v>.<n>`)
+        | LatestRevision of string
+        /// A four-part or prerelease version, normalized as NuGet names its folder
+        /// (`10.0.405.0` -> `10.0.405`): exactly that one
+        | Exact of string
+
+    /// `<id>/<version>`, or a bare `<version>` of `toolsetPackageId`. A three-part numeric
+    /// version floats to its newest revision (a compiler package's revision only fixes the
+    /// packaging: its `tools/fsharp/` is the same in every revision); four parts, or a
+    /// prerelease, name one version exactly.
+    let parseToolset (spec: string) : string * ToolsetVersion =
+        let id, version =
+            match spec.Trim().Split '/' with
+            | [| id; v |] when id.Trim() <> "" && v.Trim() <> "" -> id.Trim(), v.Trim()
+            | [| v |] when v <> "" -> toolsetPackageId, v
+            | _ -> failwithf "fsc toolset '%s': expected <version> or <package id>/<version>" spec
+        let parts = version.Split '.'
+        let numeric = parts |> Array.forall (fun p -> p <> "" && p |> Seq.forall System.Char.IsDigit)
+        if numeric && parts.Length = 3 then id, LatestRevision (DotNetFwk.normalizeVersion version)
+        else id, Exact (DotNetFwk.normalizeVersion version)
 
     /// `tools/fsharp/fsc.dll` of the toolset package `spec` names (`parseToolset`), fetching the
-    /// package into the build's package folder (`DotNetFwk.restorePackage`) when it is not there.
+    /// package into the build's package folder when it is not there: `DotNetFwk.restorePackage`
+    /// for an exact version, `DotNetFwk.restoreLatestRevision` for a bare one.
     let private restoreToolsetCompiler (spec: string) =
         recipe {
             let packageId, version = parseToolset spec
-            let! dir = DotNetFwk.restorePackage None packageId version
+            let! version, dir =
+                match version with
+                | Exact v -> recipe { let! dir = DotNetFwk.restorePackage None packageId v in return v, dir }
+                | LatestRevision v -> DotNetFwk.restoreLatestRevision None packageId v
             let dll = dir </> "tools" </> "fsharp" </> "fsc.dll"
             if not (File.Exists dll) then
                 failwithf "fsc toolset %s %s: the package folder %s has no compiler at %s (not a compiler package, or a partial restore? delete the folder and rebuild)" packageId version dir dll

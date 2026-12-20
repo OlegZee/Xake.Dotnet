@@ -284,11 +284,26 @@ symbol named `A;B`, so the task emits a separate `--define:` for each.
 The compiler is the SDK's `<sdk>/FSharp/fsc.dll` (the SDK a `global.json` in or above the project
 root selects), started as `dotnet fsc.dll`, unless `toolset` (else the script variable
 `FSC_TOOLSET`) names a compiler package: then it is that package's `tools/fsharp/fsc.dll`, restored
-into the build's package folder when missing (`DotNetFwk.restorePackage`), and its lock entry
-carries the file's hash like any package file. A compiler package is the `FSharp/` folder of an
-official .NET SDK, unchanged, under `tools/fsharp/` (`Xake.FSharp.Compiler`, version = the SDK
-version; `<id>/<version>` names another package of that shape; none is published yet, so it
-comes from a local feed). `toolset` replaces the compiler
+into the build's package folder when missing, and its lock entry carries the file's hash like any
+package file. A compiler package is the `FSharp/` folder of an official .NET SDK, unchanged, under
+`tools/fsharp/` (`Xake.FSharp.Compiler`, made and published by `OlegZee/xake-fsharp-compiler-pack`;
+`<id>/<version>` names another package of that shape). Its version is the SDK version, and a
+fourth part is a revision that only fixes the packaging -- `tools/fsharp/` is the same in every
+revision of a version:
+
+| `toolset` | the compiler package |
+|---|---|
+| `"10.0.405"` | the newest revision: the highest of `10.0.405`, `10.0.405.1`, ... that NuGet finds (`DotNetFwk.restoreLatestRevision`, a restore of the floating `10.0.405.*`; with `NUGET_FETCH=off`, the highest already in the package folder) |
+| `"10.0.405.1"`, `"10.0.405.0"` | exactly that one (`.0` is the first publication, `10.0.405`) |
+| `"11.0.100-preview.3.25201.16"` | exactly that one (a prerelease never floats) |
+
+A lock records the revision it resolved, so a replay never floats; `update-locks` (any re-recording)
+resolves a bare version again and moves to a newer revision, which changes the lock's path but
+not the compiler. A lock's package graph lists the compiler package (with its nupkg sha512)
+only when the project also references it, for example
+`<PackageReference Include="Xake.FSharp.Compiler" Version="10.0.405" PrivateAssets="all" />`;
+otherwise the replay restores it by id and version and checks `fsc.dll` against the lock's hash,
+not the nupkg (as for the csc toolset and reference packs). `toolset` replaces the compiler
 only: references and environment variables still come from the target framework. There is no
 `fscpath`, and `fscver`/`FSCVER` only matter to the Windows registry provider (an installed
 full-framework `fsc.exe`, untested).

@@ -46,7 +46,8 @@ module FscBuilder =
         /// <summary>Uses a specific F# compiler version</summary>
         [<CustomOperation("fscver")>]    member __.FscVer(s:FscSettingsType, value) =    {s with FscVersion = Some value}
         /// <summary>Takes `fsc.dll` from the compiler package `Xake.FSharp.Compiler/&lt;version&gt;`
-        /// (or `&lt;id&gt;/&lt;version&gt;`), fetched into the package folder; overrides `FSC_TOOLSET`.</summary>
+        /// (or `&lt;id&gt;/&lt;version&gt;`), fetched into the package folder; overrides `FSC_TOOLSET`.
+        /// `10.0.405` is the newest revision of that version, `10.0.405.1` exactly that one.</summary>
         [<CustomOperation("toolset")>]   member __.Toolset(s:FscSettingsType, value: string) = {s with Toolset = Some value}
         /// <summary>Does not reference the default CLI assemblies</summary>
         [<CustomOperation("noframework")>] member __.NoFramework(s:FscSettingsType) =   {s with NoFramework = true}

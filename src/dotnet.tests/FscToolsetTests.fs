@@ -50,10 +50,28 @@ type ``Fsc toolset compiler``() =
 
     [<Test>]
     member __.``parseToolset takes a version or an id and a version``() =
-        Assert.That(Fsc.parseToolset "10.0.404", Is.EqualTo ((Fsc.toolsetPackageId, "10.0.404")))
-        Assert.That(Fsc.parseToolset " My.Fsc / 1.2.3 ", Is.EqualTo (("My.Fsc", "1.2.3")))
+        Assert.That(Fsc.parseToolset "10.0.404", Is.EqualTo ((Fsc.toolsetPackageId, Fsc.LatestRevision "10.0.404")))
+        Assert.That(Fsc.parseToolset " My.Fsc / 1.2.3 ", Is.EqualTo (("My.Fsc", Fsc.LatestRevision "1.2.3")))
         Assert.Throws<exn>(fun () -> Fsc.parseToolset "a/b/c" |> ignore) |> ignore
         Assert.Throws<exn>(fun () -> Fsc.parseToolset "/1.0" |> ignore) |> ignore
+
+    // three parts float to the newest revision; four parts or a prerelease are exact, in the
+    // form NuGet names the package folder
+    [<Test>]
+    member __.``parseToolset floats a bare version and normalizes an exact one``() =
+        Assert.That(snd (Fsc.parseToolset "10.0.405"), Is.EqualTo (Fsc.LatestRevision "10.0.405"))
+        Assert.That(snd (Fsc.parseToolset "10.0.0405"), Is.EqualTo (Fsc.LatestRevision "10.0.405"))
+        Assert.That(snd (Fsc.parseToolset "10.0.405.1"), Is.EqualTo (Fsc.Exact "10.0.405.1"))
+        Assert.That(snd (Fsc.parseToolset "10.0.405.0"), Is.EqualTo (Fsc.Exact "10.0.405"))
+        Assert.That(snd (Fsc.parseToolset "1.0.0-Test"), Is.EqualTo (Fsc.Exact "1.0.0-test"))
+
+    [<Test>]
+    member __.``revisionOf matches the base version and its revisions only``() =
+        Assert.That(DotNetFwk.revisionOf "10.0.405" "10.0.405", Is.EqualTo (Some (bigint 0)))
+        Assert.That(DotNetFwk.revisionOf "10.0.405" "10.0.405.12", Is.EqualTo (Some (bigint 12)))
+        for other in [ "10.0.406"; "10.0.4050"; "10.0.405-preview"; "10.0.405.1.2"; "10.0" ] do
+            Assert.That(DotNetFwk.revisionOf "10.0.405" other, Is.EqualTo None, other)
+        Assert.That(DotNetFwk.assetsVersionOf "Rev.Fsc" "{ \"libraries\": { \"rev.fsc/10.0.405.1\": {} } }", Is.EqualTo (Some "10.0.405.1"))
 
     [<Test; Category("Integration")>]
     member x.``the block's toolset names the compiler and the .NET default FSharp.Core``() =
@@ -99,7 +117,7 @@ type ``Fsc toolset compiler``() =
         let dir = x.PackageRoot </> "empty.fsharp.compiler" </> "1.0.0"
         Directory.CreateDirectory dir |> ignore
         File.WriteAllText ("a.fs", "module A\nlet a = 1\n")
-        match x.Resolve "empty" [] (fun () -> fsc { targetfwk "netstandard2.0"; src !!"a.fs"; out (File.make "empty.dll"); toolset "Empty.FSharp.Compiler/1.0.0"; resolve }) with
+        match x.Resolve "empty" [] (fun () -> fsc { targetfwk "netstandard2.0"; src !!"a.fs"; out (File.make "empty.dll"); toolset "Empty.FSharp.Compiler/1.0.0.0"; resolve }) with
         | Choice1Of2 _ -> Assert.Fail "expected the resolve to fail"
         | Choice2Of2 text -> Assert.That(text, Does.Contain "fsc toolset Empty.FSharp.Compiler 1.0.0: the package folder")
 
@@ -112,3 +130,104 @@ type ``Fsc toolset compiler``() =
         match x.Resolve "hermetic" vars (fun () -> fsc { targetfwk "netstandard2.0"; src !!"a.fs"; out (File.make "hermetic.dll"); resolve }) with
         | Choice2Of2 text -> Assert.Fail text
         | Choice1Of2 f -> Assert.That(norm f.Dependencies.Compiler.Path, Is.EqualTo (fsharp + "/fsc.dll"))
+
+/// Revisions of a compiler package: a bare `<major>.<minor>.<patch>` takes the newest one NuGet
+/// finds, a four-part version exactly that one. The packages live in a local feed of the test's
+/// own project root, whose `nuget.config` maps the test id to that feed only.
+[<TestFixture>]
+type ``Fsc toolset revisions``() =
+    inherit XakeTestBase("fsctoolsetrev")
+
+    let packageId = "Xake.Test.FSharp.Compiler.Rev"
+    let norm (p: string) = p.Replace('\\', '/')
+
+    /// A project root with a feed holding `versions` of the test package (each with the SDK's
+    /// `fsc.dll` under `tools/fsharp/`) and a `nuget.config` that maps the test id to it.
+    member x.RootWithFeed (name: string) (sdkFsc: string) (versions: string list) =
+        let root = Path.GetFullPath name
+        if Directory.Exists root then Directory.Delete (root, true)
+        let feed = root </> "feed"
+        Directory.CreateDirectory feed |> ignore
+        for v in versions do
+            use zip = System.IO.Compression.ZipFile.Open (feed </> sprintf "%s.%s.nupkg" packageId v, System.IO.Compression.ZipArchiveMode.Create)
+            let nuspec = zip.CreateEntry (packageId + ".nuspec")
+            do
+                use w = new StreamWriter (nuspec.Open ())
+                w.Write (sprintf """<?xml version="1.0"?><package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata><id>%s</id><version>%s</version><authors>test</authors><description>test</description></metadata></package>""" packageId v)
+            let dll = zip.CreateEntry "tools/fsharp/fsc.dll"
+            do
+                use out = dll.Open ()
+                out.Write (File.ReadAllBytes sdkFsc)
+        File.WriteAllText (root </> "nuget.config", sprintf """<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <add key="local" value="%s" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="local"><package pattern="%s" /></packageSource>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+  </packageSourceMapping>
+</configuration>
+""" feed packageId)
+        File.WriteAllText (root </> "a.fs", "module A\nlet a = 1\n")
+        root
+
+    /// The SDK's `fsc.dll`, from a resolve without a toolset.
+    member x.SdkFsc () =
+        File.WriteAllText ("seed.fs", "module Seed\n")
+        match x.Run x.TestOptions.ProjectRoot "seed" [] (fun () -> fsc { targetfwk "netstandard2.0"; src !!"seed.fs"; out (File.make "seed.dll"); resolve }) with
+        | Choice1Of2 (f: Fsc) -> f.Dependencies.Compiler.Path
+        | Choice2Of2 text -> failwith text
+
+    /// Runs `build` in a rule under `root` with `vars`: the value, or the failure text.
+    member x.Run<'T> (root: string) (name: string) (vars: (string * string) list) (build: unit -> Recipe<ExecContext, 'T>) : Choice<'T, string> =
+        let resolved = ref None
+        try
+            do xake {x.TestOptions with ProjectRoot = root; FileLog = root </> (name + ".log"); ThrowOnError = true; ScriptVars = vars} {
+                want ([name])
+                rules [ name => recipe { let! v = build () in resolved.Value <- Some v } ]
+            }
+            Choice1Of2 (Option.get resolved.Value)
+        with e -> Choice2Of2 (e.ToString())
+
+    member x.Compiler (root: string) (name: string) (spec: string) =
+        // the reference packages come from the fixture's shared folder, the compiler package from the feed
+        let vars = [ "NUGET_PACKAGES", root </> ".packages" ]
+        match x.Run root name vars (fun () -> fsc { targetfwk "netstandard2.0"; src !!"a.fs"; out (File.make (root </> name + ".dll")); toolset spec; resolve }) with
+        | Choice1Of2 (f: Fsc) -> norm f.Dependencies.Compiler.Path
+        | Choice2Of2 text -> Assert.Fail text; ""
+
+    [<Test; Category("Integration")>]
+    member x.``a bare version takes the newest revision``() =
+        let root = x.RootWithFeed "newest" (x.SdkFsc ()) [ "10.0.405"; "10.0.405.1"; "10.0.406" ]
+        let path = x.Compiler root "newest" (packageId + "/10.0.405")
+        Assert.That(path, Does.EndWith ("/" + packageId.ToLowerInvariant() + "/10.0.405.1/tools/fsharp/fsc.dll"))
+
+    [<Test; Category("Integration")>]
+    member x.``a bare version with no revision published takes the base``() =
+        let root = x.RootWithFeed "base" (x.SdkFsc ()) [ "10.0.405" ]
+        let path = x.Compiler root "base" (packageId + "/10.0.405")
+        Assert.That(path, Does.EndWith ("/" + packageId.ToLowerInvariant() + "/10.0.405/tools/fsharp/fsc.dll"))
+
+    [<Test; Category("Integration")>]
+    member x.``an explicit .0 is the base exactly, though a revision exists``() =
+        let root = x.RootWithFeed "exact" (x.SdkFsc ()) [ "10.0.405"; "10.0.405.1" ]
+        let path = x.Compiler root "exact" (packageId + "/10.0.405.0")
+        Assert.That(path, Does.EndWith ("/" + packageId.ToLowerInvariant() + "/10.0.405/tools/fsharp/fsc.dll"))
+
+    // NUGET_FETCH=off: no restore, the highest revision the package folder already has
+    [<Test; Category("Integration")>]
+    member x.``with fetching off the newest revision in the package folder wins``() =
+        let root = Path.GetFullPath "fetchoff"
+        if Directory.Exists root then Directory.Delete (root, true)
+        let pkgs = root </> "pkgs"
+        for v in [ "10.0.405"; "10.0.405.2"; "10.0.405.10"; "10.0.406" ] do
+            Directory.CreateDirectory (pkgs </> packageId.ToLowerInvariant() </> v) |> ignore
+        match x.Run root "fetchoff" [ "NUGET_FETCH", "off" ] (fun () -> DotNetFwk.restoreLatestRevision (Some pkgs) packageId "10.0.405") with
+        | Choice2Of2 text -> Assert.Fail text
+        | Choice1Of2 (version, dir) ->
+            Assert.That(version, Is.EqualTo "10.0.405.10")
+            Assert.That(norm dir, Does.EndWith "/10.0.405.10")
+        match x.Run root "fetchoffnone" [ "NUGET_FETCH", "off" ] (fun () -> DotNetFwk.restoreLatestRevision (Some pkgs) packageId "9.0.100") with
+        | Choice1Of2 _ -> Assert.Fail "expected a failure with nothing in the folder"
+        | Choice2Of2 text -> Assert.That(text, Does.Contain("NUGET_FETCH=off").And.Contain "9.0.100 (any revision)")

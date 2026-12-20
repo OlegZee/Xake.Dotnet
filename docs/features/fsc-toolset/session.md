@@ -17,6 +17,14 @@ the 7.7.1 dotnet tool crashes on macOS). The deflate bytes differ between those 
   as `Test.FSharp.Compiler/1.0.0-test` (no network).
 - `dotnet fsi build.fsx -- -- build test pack`: all green, 546 tests in 8 slices.
 
+- Revisions (2026-12-20): a bare `10.0.405` floats to the newest revision through a NuGet
+  restore of `10.0.405.*` (`DotNetFwk.restoreLatestRevision`), `10.0.405.N` / `.0` are exact.
+  Checked by a real restore: `10.0.405.*` picks `10.0.405.1` and not `10.0.406`, and `10.0.405`
+  when no revision exists.
+- A lock made with `FSC_TOOLSET` alone has no compiler package in its graph (no nupkg sha512);
+  the replay still restores it from an empty folder and checks `fsc.dll` (checked on a copy of
+  the self-build).
+
 ## Next step
 
 CI on the PR, then the owner's review and the open questions in `brief.md`.

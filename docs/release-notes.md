@@ -12,10 +12,15 @@ for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
   `FSC_TOOLSET`**, the twin of `csc { toolset }`. The compiler is `tools/fsharp/fsc.dll` of the
   package `Xake.FSharp.Compiler/<version>` (or `<id>/<version>`), restored into the build's package
   folder; a lock records it under `$(NuGetPackageRoot)` with its hash, and a replay restores it
-  like any other package. The package is the `FSharp/` folder of an official .NET SDK, unchanged;
-  its version is the SDK version. A lock no longer needs the SDK that recorded it for fsc, and
-  `HERMETIC=on` accepts fsc without an exact `global.json` pin. No such package is published
-  yet (the id `Xake.FSharp.Compiler` is a draft): until one is, the package comes from a local feed.
+  like any other package. The package is the `FSharp/` folder of an official .NET SDK, unchanged,
+  published by `OlegZee/xake-fsharp-compiler-pack`; its version is the SDK version. A lock no
+  longer needs the SDK that recorded it for fsc, and `HERMETIC=on` accepts fsc without an exact
+  `global.json` pin.
+- **Revisions.** A fourth version part is a packaging-only revision of a compiler package.
+  `toolset "10.0.405"` takes the newest revision NuGet finds (a restore of `10.0.405.*`;
+  `NUGET_FETCH=off`: the newest in the package folder); `"10.0.405.1"` or `"10.0.405.0"` is exact.
+  A lock records the resolved revision; `update-locks` may move it to a newer one.
+  `DotNetFwk.restoreLatestRevision` and `DotNetFwk.normalizeVersion` are the primitives.
 - With a toolset, the default `FSharp.Core` of a .NET target is the package's (next to its
   `fsc.dll`), as the SDK's is without one.
 - `HERMETIC=on` message 6 (fsc from an unpinned SDK) names `FSC_TOOLSET` as the other way out.

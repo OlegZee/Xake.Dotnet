@@ -22,7 +22,13 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
    `Lock.ensureCompilerAvailable` and `Restore`, written for the csc toolset). With a toolset, the
    .NET default `FSharp.Core` is the package's, next to its `fsc.dll`.
 
-## Decisions (owner, 2026-12-14..17)
+## Decisions (owner, 2026-12-14..20)
+
+- Package `Xake.FSharp.Compiler`; packer repository `OlegZee/xake-fsharp-compiler-pack`; a
+  package is published by a GitHub release whose tag is its version (a prerelease builds and
+  attaches, the release publishes); packages cut from the linux-x64 archive; PowerShell pinned.
+- Revisions: a fourth version part fixes the packaging only (same `tools/fsharp/`). `toolset
+  "10.0.405"` takes the newest revision, `"10.0.405.1"` / `"10.0.405.0"` exactly that one.
 
 - Compiler as a NuGet package, not the SDK archive per build (the package carries the compiler
   only, it is fetched once into the package folder; the SDK is needed at most at import).
@@ -45,11 +51,12 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
 ## Open (owner)
 
 - No compiler package is published yet; until one is, `toolset`/`FSC_TOOLSET` needs a local feed.
+- A lock made with `FSC_TOOLSET` alone does not list the compiler package in its package graph
+  (no nupkg sha512): checked on the self-build (2026-12-20); the replay restores it by id and
+  version and checks `fsc.dll`. A private `PackageReference` to the package adds it to the graph.
 - The lock hashes only `tools/fsharp/fsc.dll`; the package's other files (`FSharp.Compiler.Service.dll`,
   `FSharp.Core.dll`, ...) are checked through the nupkg's sha512 when it is fetched, not when the
   package folder already has them (the same as for the csc toolset).
 
-- The package id (`Xake.FSharp.Compiler` is a draft) and where the packer lives and publishes.
-- The canonical platform the packages are cut from (linux-x64 is the natural CI choice).
 - Whether the lock should record the runtime fsc ran on (`dotnet exec --fx-version` would make it
   exact, at the cost of failing where that patch is not installed).

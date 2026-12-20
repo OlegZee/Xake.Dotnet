@@ -18,6 +18,7 @@ One line per item. Status as of 2026-12-20.
 - [x] `dotnet fsi build.fsx -- -- build test pack`: all green (546 tests in 8 slices)
 - [ ] Owner: the open questions of `brief.md` (id, canonical platform, runtime)
 - [x] Commit, push, PR to `dev`
+- [x] Revisions: `parseToolset` floats a bare version, `DotNetFwk.restoreLatestRevision` (NuGet floating restore; fetch off: newest present), `normalizeVersion`; tests (feed with two revisions)
 - [ ] Owner: review, squash-merge
 
 ## Later

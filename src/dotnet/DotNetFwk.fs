@@ -1041,6 +1041,132 @@ module DotNetFwk =
                     try Directory.Delete (dir, true) with _ -> ()
         }
 
+    /// NuGet's normalized form of a version, as the package folder names it: a numeric
+    /// `<major>.<minor>.<patch>[.<revision>]` without leading zeros and without a revision of 0
+    /// (`10.0.405.0` -> `10.0.405`); anything else (a prerelease) lowercased as it is.
+    let normalizeVersion (version: string) =
+        let v = version.Trim()
+        let parts = v.Split '.'
+        let numeric = parts |> Array.forall (fun p -> p <> "" && p |> Seq.forall System.Char.IsDigit)
+        if numeric && (parts.Length = 3 || parts.Length = 4) then
+            let nums = parts |> Array.map (fun p -> System.Numerics.BigInteger.Parse p |> string)
+            let nums = if nums.Length = 4 && nums.[3] = "0" then nums.[0..2] else nums
+            String.concat "." nums
+        else v.ToLowerInvariant()
+
+    /// The revision of `candidate` (a folder name or a version) when it is `<baseVersion>` (0) or
+    /// `<baseVersion>.<n>` (n); `None` for anything else. `baseVersion` is `<major>.<minor>.<patch>`.
+    let internal revisionOf (baseVersion: string) (candidate: string) : System.Numerics.BigInteger option =
+        let num (p: string) =
+            if p <> "" && p |> Seq.forall System.Char.IsDigit then Some (System.Numerics.BigInteger.Parse p) else None
+        let b = baseVersion.Split '.' |> Array.map num
+        let c = candidate.Split '.' |> Array.map num
+        if b.Length <> 3 || Array.exists Option.isNone b || Array.exists Option.isNone c then None
+        elif c.Length = 3 && c = b then Some System.Numerics.BigInteger.Zero
+        elif c.Length = 4 && c.[0..2] = b then c.[3]
+        else None
+
+    /// The synthesized project of a floating restore: one `PackageReference` at a floating
+    /// version (`PackageDownload`, which `restoreProjectText` uses, takes exact versions only).
+    /// A package with no `lib/` (a tools package) is compatible with this project's framework.
+    let internal floatingRestoreProjectText (packageId: string) (floatingVersion: string) =
+        [ "<Project Sdk=\"Microsoft.NET.Sdk\">"
+          "  <PropertyGroup>"
+          "    <TargetFramework>netstandard2.0</TargetFramework>"
+          "    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>"
+          "  </PropertyGroup>"
+          "  <ItemGroup>"
+          sprintf "    <PackageReference Include=\"%s\" Version=\"%s\" />" packageId floatingVersion
+          "  </ItemGroup>"
+          "</Project>"
+          "" ]
+        |> String.concat "\n"
+
+    /// The version a restore of `packageId` chose, from its `project.assets.json` text (the
+    /// `"<id>/<version>"` key of its `libraries`); `None` when the package is not there.
+    let internal assetsVersionOf (packageId: string) (assetsJson: string) : string option =
+        let rx = System.Text.RegularExpressions.Regex (
+                    "\"" + System.Text.RegularExpressions.Regex.Escape packageId + "/([^\"]+)\"\\s*:",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+        let m = rx.Match assetsJson
+        if m.Success then Some (normalizeVersion m.Groups.[1].Value) else None
+
+    /// The newest revision of a package resolved once per package folder, id and base version
+    /// in this process: a build with many compilations asks NuGet once.
+    let private latestRevisions =
+        System.Collections.Concurrent.ConcurrentDictionary<string, string> (System.StringComparer.OrdinalIgnoreCase)
+
+    /// <summary>
+    /// The newest revision of `packageId` at `baseVersion` (`<major>.<minor>.<patch>`): the highest
+    /// of `<baseVersion>` and `<baseVersion>.<n>`, chosen by NuGet itself (a restore of the floating
+    /// version `<baseVersion>.*` from the sources the project root's `nuget.config` names), and
+    /// fetched into the package folder. Returns the normalized version and its folder. With
+    /// fetching off (`NUGET_FETCH=off`) nothing is started: the highest such revision already in
+    /// the package folder, else a failure naming the package. Resolved once per process for a
+    /// given folder, id and version. `packageRoot` as for `restorePackage`.
+    /// </summary>
+    let restoreLatestRevision (packageRoot: string option) (packageId: string) (baseVersion: string) : Recipe<ExecContext, string * string> =
+        recipe {
+            let! buildRoot =
+                match packageRoot with
+                | Some dir -> recipe { return dir }
+                | None -> buildPackageRoot ()
+            let root = normalizedPackageRoot (Some buildRoot)
+            let idDir = root </> packageId.ToLowerInvariant()
+            let key = root + "|" + packageId + "|" + baseVersion
+            match latestRevisions.TryGetValue key with
+            | true, version -> return version, idDir </> version
+            | _ ->
+            let! enabled = fetchEnabled ()
+            let! version =
+                if not enabled then
+                    recipe {
+                        let present =
+                            if Directory.Exists idDir then
+                                Directory.GetDirectories idDir
+                                |> Array.choose (fun d -> let name = Path.GetFileName d in revisionOf baseVersion name |> Option.map (fun r -> r, name))
+                            else [||]
+                        if Array.isEmpty present then
+                            failwith (fetchOffFailure root [ packageId, baseVersion + " (any revision)" ])
+                        return present |> Array.maxBy fst |> snd
+                    }
+                else
+                    recipe {
+                        let! ctxOptions = getCtxOptions ()
+                        let dir = nextRestoreDir ctxOptions.ProjectRoot
+                        Directory.CreateDirectory dir |> ignore
+                        let project = dir </> "restore.csproj"
+                        let floating = baseVersion + ".*"
+                        File.WriteAllText (project, floatingRestoreProjectText packageId floating)
+                        let diagnostics = Tool.DiagnosticLog Level.Verbose
+                        let! exitCode =
+                            shell {
+                                cmd "dotnet"
+                                args (restoreArgs project |> List.map Tool.quoteArgument)
+                                env ("NUGET_PACKAGES", root)
+                                envs (sdkImpl.childMsbuildEnvironment ctxOptions.ProjectRoot)
+                                workdir dir
+                                logprefix "[restore]"
+                                stdoutlevel diagnostics.Level
+                                erroutlevel diagnostics.Level
+                            }
+                        if exitCode <> 0 then
+                            failwith (restoreFailure root exitCode project [ packageId, floating ] + diagnostics.Summary)
+                        let assets = dir </> "obj" </> "project.assets.json"
+                        let chosen =
+                            if File.Exists assets then assetsVersionOf packageId (File.ReadAllText assets) else None
+                        match chosen with
+                        | Some v when (revisionOf baseVersion v).IsSome ->
+                            try Directory.Delete (dir, true) with _ -> ()
+                            return v
+                        | other ->
+                            return failwithf "restoring %s %s into '%s' chose %s, not a revision of %s (see '%s')"
+                                       packageId floating root (defaultArg other "nothing") baseVersion project
+                    }
+            latestRevisions.[key] <- version
+            return version, idDir </> version
+        }
+
     /// The folder of one NuGet package (`<packageRoot>/<id lowercase>/<version>`), fetching it
     /// into the package folder first when it is not there yet. `packageRoot` is `None` for the
     /// build's package folder (`packageRoot ()`: the build variable `NUGET_PACKAGES`, else
