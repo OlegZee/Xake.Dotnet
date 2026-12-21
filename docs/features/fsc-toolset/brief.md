@@ -46,6 +46,14 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
   win-x64 and load on Linux and macOS with it. The CI smoke: 10.0.403 cut from win-x64 gave the
   same `smoke.dll` (`0237f1aa…`) on win-x64, linux-x64, linux-arm64 and osx-arm64, and so did the
   linux-x64 cut on osx-arm64.
+- **Two targets (2026-12-21)**: Windows on arm64 cannot load the x64 images (an arm64 process),
+  and x64 emulation was rejected; packages also carry the win-arm64 SDK's compiler in
+  `tools/fsharp-win-arm64/`. The lock keeps naming `tools/fsharp/fsc.dll` with its hash (the
+  same lock on every OS); on win-arm64 the runner checks the variant's files against the
+  package's `provenance.json` and runs it. That check is weaker than a hash in the lock
+  (`provenance.json` and the variant could be replaced together), the same level as the
+  package's other files today. CI smoke of the pack repository: the same output on win-x64,
+  win-arm64 (the variant), linux-x64, linux-arm64 and osx-arm64.
 
 ## Facts found
 

@@ -311,7 +311,17 @@ A published compiler package holds the SDK's win-x64 files, which are ReadyToRun
 win-x64. The runtime of Linux or macOS refuses to load them (`BadImageFormatException`, fsc exits
 with 134) unless ReadyToRun is off for the process; the IL then runs through the JIT, with the
 same output, the start is slower. (win-x64 because Windows refuses another platform's images
-even with ReadyToRun off; Windows on arm64 cannot run the x64 images at all.) So the runner reads the compiler's PE header and, for a
+even with ReadyToRun off.) Windows on arm64 cannot load the x64 images at all, so the package
+also carries the win-arm64 SDK's compiler in `tools/fsharp-win-arm64/`, listed with its
+files' sha256 in the package's `provenance.json` (`variants`). A lock always names the main
+compiler, `tools/fsharp/fsc.dll`, with its hash, so locks stay the same on every OS. On a
+platform that has its own folder (`tools/fsharp-<rid>/`), the runner still checks the main
+`fsc.dll` against the lock, then checks every file of that folder against `provenance.json`
+(the same files, each with its sha256; a mismatch fails naming the file) and runs that
+`fsc.dll` instead (traced: `running tools/fsharp-win-arm64/fsc.dll (this platform's variant of
+<package>)`). That check is weaker than a hash in the lock: `provenance.json` and the variant's
+files could be replaced together; it is the level of the package's other files today, which
+only the nupkg's sha512 covers, at fetch time. For the compiler that runs, the runner reads its PE header and, for a
 ReadyToRun image of another platform than the machine's, starts it with `DOTNET_ReadyToRun=0`
 (traced: `fsc.dll is ReadyToRun for win-x64; running it with DOTNET_ReadyToRun=0 on
 osx-arm64`); an explicit `DOTNET_ReadyToRun` in the environment is left alone. MSBuild users of

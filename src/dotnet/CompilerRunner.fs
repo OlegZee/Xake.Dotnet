@@ -195,6 +195,85 @@ module internal CompilerRunner =
                     Some (sprintf "%s is ReadyToRun for %O; running it with DOTNET_ReadyToRun=0 on %O" (Path.GetFileName dll) target here)
                 | None -> [], None
 
+    /// A compiler package (`Xake.FSharp.Compiler`) carries its main compiler in `tools/fsharp/` --
+    /// one platform's ReadyToRun images, which the lock names on every OS -- and, for a platform
+    /// that cannot load those even with ReadyToRun off (Windows on arm64), that platform's own
+    /// compiler in `tools/fsharp-<rid>/`, listed in the package's `provenance.json`
+    /// (`variants.<rid>.files`: path -> sha256). On such a platform the runner verifies the
+    /// variant against `provenance.json` and runs it instead; the lock's hash of the main
+    /// `fsc.dll` is still what ties the package to the lock.
+    module Variant =
+        /// The RID a package folder is named by: `win-arm64`, `linux-x64`, `osx-arm64`.
+        let rid (p: ReadyToRun.Platform) = (if p.Os = "windows" then "win" else p.Os) + "-" + p.Arch
+
+        /// The package folder of a compiler at `<package>/tools/fsharp/fsc.dll`; `None` for any
+        /// other path (an SDK's compiler, a csc).
+        let packageOf (dll: string) : string option =
+            let full = Path.GetFullPath dll
+            let fsharp = Path.GetDirectoryName full
+            let tools = Path.GetDirectoryName fsharp
+            if Path.GetFileName full = "fsc.dll" && Path.GetFileName fsharp = "fsharp" && not (isNull tools) && Path.GetFileName tools = "tools"
+            then Some (Path.GetDirectoryName tools)
+            else None
+
+        /// `(package, variant folder)` when `dll` is a package's main compiler and the package
+        /// has a `tools/fsharp-<rid>/` folder for `hostRid`. Reads only whether the folder exists.
+        let choose (dll: string) (hostRid: string) : (string * string) option =
+            packageOf dll
+            |> Option.map (fun pkg -> pkg, Path.Combine (pkg, "tools", "fsharp-" + hostRid))
+            |> Option.filter (snd >> Directory.Exists)
+
+        /// Every file of the variant folder for `rid` checked against the package's
+        /// `provenance.json`: the same set of files, each with the listed sha256. `Error` names
+        /// the first file (or entry) that does not match.
+        let verify (pkg: string) (rid: string) (folder: string) : Result<unit, string> =
+            let provenance = Path.Combine (pkg, "provenance.json")
+            if not (File.Exists provenance) then
+                Result.Error (sprintf "%s has a compiler for %s (%s) but no provenance.json to verify it against" pkg rid folder)
+            else
+            let listed =
+                Json.parse (File.ReadAllText provenance)
+                |> Json.field "variants" |> Option.bind (Json.field rid) |> Option.bind (Json.field "files")
+            match listed with
+            | Some (Json.JObject files) ->
+                let slash (p: string) = p.Replace('\\', '/')
+                let onDisk =
+                    Directory.GetFiles (folder, "*", SearchOption.AllDirectories)
+                    |> Array.map (fun f -> slash (f.Substring(folder.Length).TrimStart('/', '\\')))
+                    |> Set.ofArray
+                let expected = files |> List.map fst |> Set.ofList
+                let mismatch =
+                    files |> List.tryPick (fun (name, sha) ->
+                        let path = Path.Combine (folder, name)
+                        match Json.asString sha with
+                        | _ when not (File.Exists path) -> Some (sprintf "%s is listed in provenance.json but missing" path)
+                        | Some h when Hash.sha256 path = h -> None
+                        | _ -> Some (sprintf "%s does not match its sha256 in provenance.json" path))
+                match mismatch, Set.difference onDisk expected |> Set.toList with
+                | Some msg, _ -> Result.Error msg
+                | None, extra :: _ -> Result.Error (sprintf "%s is not listed in provenance.json" (Path.Combine (folder, extra)))
+                | None, [] -> Ok ()
+            | _ -> Result.Error (sprintf "%s has a compiler for %s (%s) that its provenance.json does not list" pkg rid folder)
+
+        // a variant is verified once per process (each file hashed once, not per compile)
+        let private verified = System.Collections.Concurrent.ConcurrentDictionary<string, Result<unit, string>> ()
+
+        /// The launch to run: this platform's variant of a package compiler, verified, or
+        /// `launch` itself; with the note to trace. Fails when the variant does not verify.
+        let select (launch: Launch) : Launch * string option =
+            match launch with
+            | Native _ -> launch, None
+            | Dotnet dll ->
+                let hostRid = rid (ReadyToRun.host ())
+                match choose dll hostRid with
+                | None -> launch, None
+                | Some (pkg, folder) ->
+                    match verified.GetOrAdd (folder, fun _ -> verify pkg hostRid folder) with
+                    | Result.Error msg -> failwith msg
+                    | Ok () ->
+                        Dotnet (Path.Combine (folder, "fsc.dll")),
+                        Some (sprintf "running tools/fsharp-%s/fsc.dll (this platform's variant of %s)" hostRid pkg)
+
     /// Parses a jobs value: a positive integer is the limit; empty or `0` is unlimited
     /// (`Ok None`); anything else is `Error`.
     let parseJobs (value: string) : Result<int option, string> =
@@ -251,12 +330,17 @@ module internal CompilerRunner =
             match plan.ClientSwitchesNote with
             | Some note -> do! trace Debug "%s" note
             | None -> ()
-            let readyToRunEnv, readyToRunNote = ReadyToRun.environmentFor plan.Launch plan.Environment
+            // this platform's own compiler of a package that has one (Windows on arm64)
+            let launchUsed, variantNote = Variant.select plan.Launch
+            match variantNote with
+            | Some note -> do! trace Info "%s" note
+            | None -> ()
+            let readyToRunEnv, readyToRunNote = ReadyToRun.environmentFor launchUsed plan.Environment
             match readyToRunNote with
             | Some note -> do! trace Info "%s" note
             | None -> ()
             let tool, commandLineArgs =
-                commandLine plan.Launch (plan.ClientSwitches @ plan.Leading @ [ "@" + rspFile ])
+                commandLine launchUsed (plan.ClientSwitches @ plan.Leading @ [ "@" + rspFile ])
 
             do! trace Debug "Command line: '%s %s'" tool (commandLineArgs |> String.concat " ")
 

@@ -284,3 +284,84 @@ type ``Compiler ReadyToRun platform``() =
             // native launchers are never touched
             let env, _ = CompilerRunner.ReadyToRun.environmentFor (CompilerRunner.Native sdkFsc) []
             Assert.That(env, Is.Empty)
+
+/// A package with a compiler of another platform in `tools/fsharp-<rid>/` (Windows on arm64):
+/// which compiler the runner picks for a host, and the variant checked against the package's
+/// `provenance.json`. The files are stand-ins: nothing here is run.
+[<TestFixture>]
+type ``Compiler package variant``() =
+
+    let sha (text: string) =
+        use algo = System.Security.Cryptography.SHA256.Create ()
+        algo.ComputeHash (System.Text.Encoding.UTF8.GetBytes text) |> Array.map (sprintf "%02x") |> String.concat ""
+
+    /// A fresh package folder: tools/fsharp/fsc.dll, tools/fsharp-win-arm64/{fsc.dll, cs/r.dll},
+    /// and a provenance.json listing the variant (unless `listed` is false).
+    let package (name: string) (listed: bool) =
+        let pkg = Path.GetFullPath (Path.Combine ("variant-tests", name, "xake.fsharp.compiler", "1.0.0"))
+        if Directory.Exists pkg then Directory.Delete (pkg, true)
+        let write (rel: string) (text: string) =
+            let path = Path.Combine (pkg, rel)
+            Directory.CreateDirectory (Path.GetDirectoryName path) |> ignore
+            File.WriteAllText (path, text)
+        write "tools/fsharp/fsc.dll" "main"
+        write "tools/fsharp-win-arm64/fsc.dll" "arm64 fsc"
+        write "tools/fsharp-win-arm64/cs/r.dll" "arm64 resources"
+        let variants =
+            if listed then
+                sprintf """{ "win-arm64": { "folder": "tools/fsharp-win-arm64", "files": { "cs/r.dll": "%s", "fsc.dll": "%s" } } }"""
+                    (sha "arm64 resources") (sha "arm64 fsc")
+            else "{}"
+        write "provenance.json" (sprintf """{ "files": { "fsc.dll": "%s" }, "variants": %s }""" (sha "main") variants)
+        pkg
+
+    let mainFsc (pkg: string) = Path.Combine (pkg, "tools", "fsharp", "fsc.dll")
+    let variantDir (pkg: string) = Path.Combine (pkg, "tools", "fsharp-win-arm64")
+    let error = function Result.Error (msg: string) -> msg | Ok () -> Assert.Fail "expected the variant to fail verification"; ""
+
+    [<Test>]
+    member _.``the RID of a platform names the folder``() =
+        Assert.That(CompilerRunner.Variant.rid { Os = "windows"; Arch = "arm64" }, Is.EqualTo "win-arm64")
+        Assert.That(CompilerRunner.Variant.rid { Os = "osx"; Arch = "arm64" }, Is.EqualTo "osx-arm64")
+
+    [<Test>]
+    member _.``a host with a variant folder gets it, the others the main compiler``() =
+        let pkg = package "choose" true
+        Assert.That(CompilerRunner.Variant.choose (mainFsc pkg) "win-arm64", Is.EqualTo (Some (pkg, variantDir pkg)))
+        Assert.That(CompilerRunner.Variant.choose (mainFsc pkg) "win-x64", Is.EqualTo None)
+        Assert.That(CompilerRunner.Variant.choose (mainFsc pkg) "osx-arm64", Is.EqualTo None)
+        // only a package's tools/fsharp/fsc.dll has variants: not the variant itself, not an SDK's
+        Assert.That(CompilerRunner.Variant.choose (Path.Combine (variantDir pkg, "fsc.dll")) "win-arm64", Is.EqualTo None)
+        Assert.That(CompilerRunner.Variant.choose "/usr/share/dotnet/sdk/10.0.405/FSharp/fsc.dll" "win-arm64", Is.EqualTo None)
+
+    [<Test>]
+    member _.``a variant that matches provenance.json verifies``() =
+        let pkg = package "verify-ok" true
+        Assert.That(CompilerRunner.Variant.verify pkg "win-arm64" (variantDir pkg), Is.EqualTo (Ok () : Result<unit, string>))
+
+    [<Test>]
+    member _.``a changed, an extra or an unlisted variant file fails naming it``() =
+        let pkg = package "verify-tampered" true
+        File.AppendAllText (Path.Combine (variantDir pkg, "fsc.dll"), "x")
+        let msg = error (CompilerRunner.Variant.verify pkg "win-arm64" (variantDir pkg))
+        Assert.That(msg, Does.Contain "fsc.dll")
+        Assert.That(msg, Does.Contain "does not match")
+
+        let pkg = package "verify-extra" true
+        File.WriteAllText (Path.Combine (variantDir pkg, "extra.dll"), "?")
+        let msg = error (CompilerRunner.Variant.verify pkg "win-arm64" (variantDir pkg))
+        Assert.That(msg, Does.Contain "extra.dll")
+        Assert.That(msg, Does.Contain "not listed")
+
+        let pkg = package "verify-missing" true
+        File.Delete (Path.Combine (variantDir pkg, "cs", "r.dll"))
+        let msg = error (CompilerRunner.Variant.verify pkg "win-arm64" (variantDir pkg))
+        Assert.That(msg, Does.Contain "r.dll")
+        Assert.That(msg, Does.Contain "missing")
+
+    [<Test>]
+    member _.``a variant folder provenance.json does not list, or no provenance.json, fails``() =
+        let pkg = package "verify-unlisted" false
+        Assert.That(error (CompilerRunner.Variant.verify pkg "win-arm64" (variantDir pkg)), Does.Contain "does not list")
+        File.Delete (Path.Combine (pkg, "provenance.json"))
+        Assert.That(error (CompilerRunner.Variant.verify pkg "win-arm64" (variantDir pkg)), Does.Contain "no provenance.json")

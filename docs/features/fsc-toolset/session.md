@@ -36,6 +36,15 @@ the 7.7.1 dotnet tool crashes on macOS). The deflate bytes differ between those 
 - With a toolset the .NET default FSharp.Core is the FSharp.Core package, no longer the compiler
   package's (a ReadyToRun copy fsc would put into the output).
 
+- Two targets (2026-12-21): Windows on arm64 cannot load the win-x64 images (an arm64 process;
+  the Windows loader checks the machine even with ReadyToRun off), so packages also carry the
+  win-arm64 SDK's compiler in `tools/fsharp-win-arm64/` (pack repository, `variants` in
+  `provenance.json`; its CI smoke gave the same output on win-x64, win-arm64, linux-x64,
+  linux-arm64, osx-arm64). `CompilerRunner.Variant`: on a platform with its own folder the runner
+  checks the main `fsc.dll` against the lock as before, checks the folder's files against
+  `provenance.json` (once per process) and runs that `fsc.dll`. Not run on win-arm64 here: unit
+  tests with a stand-in package only.
+
 ## Next step
 
 CI on the PR, then the owner's review and the open questions in `brief.md`.

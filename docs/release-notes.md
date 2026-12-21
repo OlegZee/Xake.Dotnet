@@ -24,6 +24,10 @@ for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
 - A compiler that is ReadyToRun for another platform (a published compiler package is
   win-x64) is started with `DOTNET_ReadyToRun=0`, read from its PE header; without it the runtime
   of Linux or macOS refuses to load it (exit 134). An explicit `DOTNET_ReadyToRun` is kept.
+- A compiler package's own compiler for this platform (`tools/fsharp-<rid>/`, Windows on arm64,
+  which cannot load x64 images) is run in place of `tools/fsharp/fsc.dll`, after its files are
+  checked against the package's `provenance.json`; the lock still names the main compiler, so it
+  is the same on every OS.
 - With a toolset, the default `FSharp.Core` of a .NET target is the `FSharp.Core` package (as with
   `FSHARP_CORE_VERSION`), never the compiler package's ReadyToRun copy, which fsc would copy into
   the output.

@@ -51,11 +51,11 @@
     <Compile Include="DotnetTasks.fs" />
     <Compile Include="CscArgs.fs" />
     <Compile Include="FscArgs.fs" />
+    <Compile Include="Json.fs" />
     <Compile Include="CompilerRunner.fs" />
     <!-- The project description (xake.project.json) as data, and what a description adds to a
          composed compilation (csc/fsc { project "path" }); ahead of Csc.fs and Fsc.fs, whose
          ofSettings apply it. Lock-free: no restore, no msbuild. -->
-    <Compile Include="Json.fs" />
     <Compile Include="Description.fs" />
     <Compile Include="ProjectPlan.fs" />
     <!-- The resolved compilations (`Csc`, `Fsc`), their settings and runners; then the csc {}
