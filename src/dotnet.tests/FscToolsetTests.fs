@@ -83,7 +83,7 @@ type ``Fsc toolset compiler``() =
             Assert.That(norm f.Dependencies.Compiler.Path, Is.EqualTo (fsharp + "/fsc.dll"))
             let fsharpCore = f.Dependencies.References |> List.map (fun r -> norm r.Path) |> List.filter (fun p -> p.EndsWith "/FSharp.Core.dll")
             // not tools/fsharp/FSharp.Core.dll: fsc copies it into the output, and in a published
-            // package it is ReadyToRun for win-x64
+            // package it is ReadyToRun for linux-x64
             let nuget = norm(x.PackageRoot).TrimEnd '/'
             Assert.That(fsharpCore, Is.EqualTo [ sprintf "%s/fsharp.core/%s/lib/netstandard2.1/FSharp.Core.dll" nuget DotNetFwk.fsharpCoreVersion ],
                         "the FSharp.Core package, not the compiler's or the SDK's")

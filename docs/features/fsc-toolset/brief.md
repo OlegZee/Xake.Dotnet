@@ -27,7 +27,8 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
 
 - Package `Xake.FSharp.Compiler`; packer repository `OlegZee/xake-fsharp-compiler-pack`; a
   package is published by a GitHub release whose tag is its version (a prerelease builds and
-  attaches, the release publishes); packages cut from the win-x64 archive; PowerShell pinned.
+  attaches, the release publishes); packages cut from the linux-x64, win-x64 and win-arm64
+  archives; PowerShell pinned.
 - Revisions: a fourth version part fixes the packaging only (same `tools/fsharp/`). `toolset
   "10.0.405"` takes the newest revision, `"10.0.405.1"` / `"10.0.405.0"` exactly that one.
 
@@ -41,7 +42,7 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
   `fsi.dll` match the SDK's MVIDs, `FSharp.Compiler.Service.dll` and `FSharp.Core.dll` do not:
   not the SDK's compiler byte for byte), and one package per platform (lock paths would differ by
   OS).
-- **win-x64 as the source (2026-12-20)**: linux-x64 images do not load on Windows even with
+- **win-x64 as the source (2026-12-20; replaced on 2026-12-23, below)**: linux-x64 images do not load on Windows even with
   `DOTNET_ReadyToRun=0` (its loader checks the machine type); win-x64 images run natively on
   win-x64 and load on Linux and macOS with it. The CI smoke: 10.0.403 cut from win-x64 gave the
   same `smoke.dll` (`0237f1aa…`) on win-x64, linux-x64, linux-arm64 and osx-arm64, and so did the
@@ -54,6 +55,13 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
   (`provenance.json` and the variant could be replaced together), the same level as the
   package's other files today. CI smoke of the pack repository: the same output on win-x64,
   win-arm64 (the variant), linux-x64, linux-arm64 and osx-arm64.
+- **Three cuts (2026-12-23)**: `tools/fsharp/` is linux-x64's, Windows runs
+  `tools/fsharp-win-x64/` or `tools/fsharp-win-arm64/`. The win-x64 images do not load on Apple
+  Silicon with macOS 27: 10 of the 19 assemblies fail ("The data is invalid", 0x8007000D),
+  exactly those whose `.data` section is off a 16 KB boundary (Windows sections are aligned to
+  4 KB, the memory pages are 16 KB), and fsc exits with 1 and no message. The same bytes passed
+  on the `macos-15` runner. The linux-x64 images all load on that Mac. On Windows x64 the
+  compiler that runs is now checked against `provenance.json`, not the lock (as on win-arm64).
 
 ## Facts found
 
@@ -67,7 +75,7 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
   fails on osx-arm64 with `BadImageFormatException` (fsc exit 134), and runs with
   `DOTNET_ReadyToRun=0` (2026-12-20). With the runner's switch the self-build passes `clean build
   check` on macOS with that package. Packages cut per machine from installed SDKs would still
-  differ by platform; the published ones all come from the win-x64 archive.
+  differ by platform; the published ones all come from the same three official archives.
 - The runtime is not pinned: `fsc.runtimeconfig.json` asks for Microsoft.NETCore.App 10.0.15 with
   the default roll-forward (latest patch). Between two trial runs this machine moved from 10.0.15
   to 10.0.16; the self-build's dlls stayed byte-identical. fsc is always given `--noframework` and

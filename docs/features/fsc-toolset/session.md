@@ -45,6 +45,10 @@ the 7.7.1 dotnet tool crashes on macOS). The deflate bytes differ between those 
   `provenance.json` (once per process) and runs that `fsc.dll`. Not run on win-arm64 here: unit
   tests with a stand-in package only.
 
+- Three cuts (2026-12-23): the win-x64 images fail on macOS 27 (16 KB pages), so the main compiler
+  is linux-x64's and Windows x64 has its own folder too. No code change here: `Variant` is
+  generic by RID.
+
 ## Next step
 
 CI on the PR, then the owner's review and the open questions in `brief.md`.

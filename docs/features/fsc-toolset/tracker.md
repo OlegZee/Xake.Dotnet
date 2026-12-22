@@ -23,6 +23,7 @@ One line per item. Status as of 2026-12-20.
 - [x] Toolset: .NET default FSharp.Core from the FSharp.Core package
 - [x] Docs: wrong cross-platform JIT claim corrected (`brief.md`, `lock.md`), `tasks.md`, release notes
 - [x] Two targets: `CompilerRunner.Variant` runs `tools/fsharp-<rid>/fsc.dll` (win-arm64) after checking it against `provenance.json`; the lock keeps `tools/fsharp/fsc.dll`; unit tests (choice, verification: changed, extra, missing, unlisted)
+- [x] Three cuts (linux-x64 main, win-x64 and win-arm64 variants): docs only, `CompilerRunner.Variant` takes any `tools/fsharp-<rid>/`
 - [ ] Owner: review, squash-merge
 
 ## Later

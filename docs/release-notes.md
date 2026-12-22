@@ -21,11 +21,11 @@ for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
   `NUGET_FETCH=off`: the newest in the package folder); `"10.0.405.1"` or `"10.0.405.0"` is exact.
   A lock records the resolved revision; `update-locks` may move it to a newer one.
   `DotNetFwk.restoreLatestRevision` and `DotNetFwk.normalizeVersion` are the primitives.
-- A compiler that is ReadyToRun for another platform (a published compiler package is
-  win-x64) is started with `DOTNET_ReadyToRun=0`, read from its PE header; without it the runtime
-  of Linux or macOS refuses to load it (exit 134). An explicit `DOTNET_ReadyToRun` is kept.
-- A compiler package's own compiler for this platform (`tools/fsharp-<rid>/`, Windows on arm64,
-  which cannot load x64 images) is run in place of `tools/fsharp/fsc.dll`, after its files are
+- A compiler that is ReadyToRun for another platform (a published compiler package's
+  main one is linux-x64) is started with `DOTNET_ReadyToRun=0`, read from its PE header; without
+  it the runtime of macOS or Linux arm64 refuses to load it (exit 134). An explicit `DOTNET_ReadyToRun` is kept.
+- A compiler package's own compiler for this platform (`tools/fsharp-<rid>/`: Windows x64 and
+  arm64, which load only their own images) is run in place of `tools/fsharp/fsc.dll`, after its files are
   checked against the package's `provenance.json`; the lock still names the main compiler, so it
   is the same on every OS.
 - With a toolset, the default `FSharp.Core` of a .NET target is the `FSharp.Core` package (as with

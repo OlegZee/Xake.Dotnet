@@ -1178,11 +1178,11 @@ with a hash there reads and formats unchanged; the hash is ignored, so the lock 
 OS with that SDK. A compiler from a package (`Microsoft.Net.Compilers.Toolset`, `CSC_TOOLSET`;
 `Xake.FSharp.Compiler`, `FSC_TOOLSET`) or a `cscpath` outside the SDK keeps its hash and is
 checked as before. Its bytes are the same on every OS -- a published `Xake.FSharp.Compiler` is
-the win-x64 SDK's files, whatever OS restores it -- so the hash does not tie the lock to a
-platform. Those files are ReadyToRun for win-x64, so on Linux and macOS the runner starts the
-compiler with `DOTNET_ReadyToRun=0` ([../tasks.md](../tasks.md), fsc), with the same output.
-Windows on arm64 runs the package's own win-arm64 compiler (`tools/fsharp-win-arm64/`, checked
-against the package's `provenance.json`), while the lock still names `tools/fsharp/fsc.dll`
+the linux-x64 SDK's files in `tools/fsharp/`, whatever OS restores it -- so the hash does not tie
+the lock to a platform. Those files are ReadyToRun for linux-x64, so on macOS and Linux arm64 the
+runner starts the compiler with `DOTNET_ReadyToRun=0` ([../tasks.md](../tasks.md), fsc), with the same output.
+Windows runs the package's own compiler for it (`tools/fsharp-win-x64/` or
+`tools/fsharp-win-arm64/`, checked against the package's `provenance.json`), while the lock still names `tools/fsharp/fsc.dll`
 with its hash: the lock is the same on every OS. The SBOM's `tool:fsc` /
 `tool:csc` component then carries no hash for an SDK compiler.
 
