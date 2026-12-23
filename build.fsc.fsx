@@ -3,7 +3,7 @@
 // `build` compiles from them with fsc, no msbuild; `check` fails where `build` only warns (xake.fingerprints).
 // Bootstrap: the published packages (the exact published version, bumped only after a release lands on nuget.org).
 #r "nuget: Xake, 5.0.0"
-#r "nuget: Xake.Dotnet, 5.0.0-preview.1"   // both assemblies: Xake.Dotnet and Xake.Hermetic.Dotnet
+#r "nuget: Xake.Dotnet, 5.0.0"   // both assemblies: Xake.Dotnet and Xake.Hermetic.Dotnet
 #load "testjobs.fsx"   // the test jobs, shared with build.fsx
 
 open Xake

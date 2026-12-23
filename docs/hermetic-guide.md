@@ -26,7 +26,7 @@ depends on `Xake` `[5.0.0, 6.0)`. Reference the package from your build script a
 namespaces:
 
 ```fsharp
-#r "nuget: Xake.Dotnet, 5.0.0"   // brings Xake
+#r "nuget: Xake.Dotnet, 5.1.0"   // brings Xake
 
 open Xake
 open Xake.Dotnet

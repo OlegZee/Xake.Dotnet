@@ -6,16 +6,20 @@ was the package `Xake.Hermetic.Dotnet` (up to 0.10.0), is in
 [Xake's release notes](https://github.com/OlegZee/Xake/blob/master/docs/release-notes.md) and,
 for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
 
-## Unreleased
+## 5.1.0 (2026-12-23)
+
+fsc can come from a NuGet package, as csc could: a build no longer needs the exact .NET SDK its
+locks were recorded with. The engine range is unchanged, `Xake [5.0.0, 6.0)`; existing scripts and
+locks work as they are.
 
 - **The F# compiler from a package: `fsc { toolset "<version>" }`, the script variable
   `FSC_TOOLSET`**, the twin of `csc { toolset }`. The compiler is `tools/fsharp/fsc.dll` of the
   package `Xake.FSharp.Compiler/<version>` (or `<id>/<version>`), restored into the build's package
   folder; a lock records it under `$(NuGetPackageRoot)` with its hash, and a replay restores it
   like any other package. The package is the `FSharp/` folder of an official .NET SDK, unchanged,
-  published on nuget.org by `OlegZee/xake-fsharp-compiler-pack` (the first one is 10.0.403); its
-  version is the SDK version. A lock no
-  longer needs the SDK that recorded it for fsc, and `HERMETIC=on` accepts fsc without an exact
+  published on nuget.org by `OlegZee/xake-fsharp-compiler-pack` (its
+  [versions](https://www.nuget.org/packages/Xake.FSharp.Compiler)); its version is the SDK version.
+  A lock no longer needs the SDK that recorded it for fsc, and `HERMETIC=on` accepts fsc without an exact
   `global.json` pin.
 - **Revisions.** A fourth version part is a packaging-only revision of a compiler package.
   `toolset "10.0.405"` takes the newest revision NuGet finds (a restore of `10.0.405.*`;

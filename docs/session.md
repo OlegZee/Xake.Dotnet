@@ -21,6 +21,11 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Release state
 
+- `Xake.Dotnet` 5.1.0 (2026-12-23, `feature/release-5.1.0`): the F# compiler from a package,
+  `docs/features/fsc-toolset/` (PR #26). `Xake.FSharp.Compiler` is published on its own from
+  https://github.com/OlegZee/xake-fsharp-compiler-pack. The owner tags `v5.1.0` on the squash commit
+  of the release PR; `master` follows by `--ff-only`. After the publish, `build.fsc.fsx` can move to
+  `Xake.Dotnet 5.1.0` with `FSC_TOOLSET`, and its locks stop naming SDK 10.0.403.
 - `Xake.Dotnet` 5.0.0 (2026-11-21, `feature/scripts-xake5`, `docs/features/scripts-xake5/`): the
   port to Xake 5 (`docs/features/xake5/`, PR #24, published as `5.0.0-preview.1` on
   `[5.0.0-preview.2, 6.0)`), the floor raised to the released engine, `XakeVersion`
@@ -60,7 +65,7 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
   checkout switched back to a branch on Xake 4 recreates them (Xake 4 cannot read 0.7; a full
   rebuild, no failure).
 - `build.fsx` bootstraps on `Xake 5.0.0`; `build.fsc.fsx` on `Xake 5.0.0` + `Xake.Dotnet
-  5.0.0-preview.1` (the newest published 5.x); it moves to `Xake.Dotnet 5.0.0` after the release.
+  5.0.0`.
   `testjobs.fsx` has no `#r` of its own (loaded by both). The samples pin `Xake 5.0.0`.
 - `bump-base` still does not re-resolve Xake in the locks (checked again on the
   `Xake.Dotnet 5.0.0-preview.1` bootstrap, 2026-11-21, floor 5.0.0): it moves the floor and the
