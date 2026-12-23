@@ -29,5 +29,4 @@ this diff to `entryOf`, `designTimeItems` and `record`'s `extensions`.
 
 ## Next step
 
-The owner's review; on their word, push `feature/lock-inputs` and open the PR to `dev` (squash),
-where CI's `build-fsc` runs the self-build on SDK 10.0.403.
+None: PR #16 is merged, its `build-fsc` passed on SDK 10.0.403.

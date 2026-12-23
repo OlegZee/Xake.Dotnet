@@ -1,5 +1,7 @@
 # Session: release-5.1.0
 
+**Released: 5.1.0 (2026-12-23).** Nothing is open.
+
 Branch `feature/release-5.1.0` from `dev` at `a61c8f5`. Goal: release `Xake.Dotnet` 5.1.0, whose one
 feature is `docs/features/fsc-toolset/`.
 
@@ -10,4 +12,4 @@ feature is `docs/features/fsc-toolset/`.
 
 ## Next step
 
-`tracker.md`, "Open".
+None.

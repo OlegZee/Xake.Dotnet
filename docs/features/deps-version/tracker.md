@@ -1,11 +1,11 @@
 # Tracker: deps-version
 
-One line per item. Status as of 2026-11-19: PR open into `dev`, not merged.
+One line per item. Status as of 2026-12-23: released in 4.4.0.
 
 ## Open
 
-- [ ] Owner reviews and squash-merges the PR (pushed and opened 2026-11-19 on their word)
-- [ ] CI green, `build-fsc` (SDK 10.0.403) included
+- [x] PR #18 squash-merged into `dev` (`27c9558`, 2026-11-19)
+- [x] CI green, `build-fsc` (SDK 10.0.403) included (PR #18)
 - [ ] Consumer side: drop the overlay that injects `AssemblyInformationalVersion`, re-import, same `deps.json`
 
 ## Done

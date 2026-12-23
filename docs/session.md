@@ -28,8 +28,8 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 - `Xake.Dotnet` 5.0.0 (2026-11-21, `feature/scripts-xake5`, `docs/features/scripts-xake5/`): the
   port to Xake 5 (`docs/features/xake5/`, PR #24, published as `5.0.0-preview.1` on
   `[5.0.0-preview.2, 6.0)`), the floor raised to the released engine, `XakeVersion`
-  `[5.0.0, 6.0)`, and both build scripts on Xake 5.0.0. Goes to `dev` by squash; the owner tags
-  `v5.0.0` on that commit (`publish.yml` pushes the package) and `master` follows by `--ff-only`.
+  `[5.0.0, 6.0)`, and both build scripts on Xake 5.0.0. PR #25 squash-merged into `dev`, tag
+  `v5.0.0` on that merge (`41fa6e8`), on nuget.org the same day.
 - `Xake.Dotnet` 4.4.0 (2026-11-19), squash-merged into `dev` one PR at a time: SDK 11 runner
   images (#17, `docs/features/sdk11/`), declared inputs of generated binaries (#16,
   `lock-inputs`), the `deps.json` version from the lock (#18, `deps-version`), Windows paths in
@@ -39,8 +39,7 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
   Previews `v4.4.0-preview.1` (`b82100b`) and `v4.4.0-preview.2` (`2f89bfd`) were checked by a
   consumer on macOS and a Windows VM: Windows locks equal the macOS ones. Tag `v4.4.0` on the
   release-notes merge; `publish.yml` pushes the package; `master` follows by `--ff-only`.
-  `feature/import-file-casing` (#12) is not in it; if it lands, it is 4.5.0 (its notes still say
-  4.2.0).
+  `feature/import-file-casing` (#12) is not in it: closed without a merge.
 - `Xake.Dotnet` 4.3.0 (satellite assemblies, `docs/features/satellites/`): PR #15 squash-merged
   into `dev`, tag `v4.3.0` on that merge (2026-11-08); `publish.yml` pushes the package;
   `master` follows by `--ff-only`. New package dependency `System.Reflection.Metadata` 8.0.0.
@@ -50,12 +49,10 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
   `master` follows by `--ff-only`.
 - `Xake.Dotnet` 4.1.0 (WPF projects recorded, `docs/features/wpf-record/`): PR #9 merged into
   `dev`, tag `v4.1.0` on that merge (2026-11-06); `publish.yml` pushes the package.
-- Xake 4.0.0 is on nuget.org (2026-11-03). `release/4.0.0` moves the floor to `[4.0.0, 5.0)`,
-  writes the 4.0.0 notes (`docs/release-notes.md`) and goes to `dev`; the owner then merges `dev`
-  into `master` and tags `v4.0.0` (`publish.yml` pushes `Xake.Dotnet` 4.0.0 with the repository
-  secret `NUGET_API_KEY`). Not published yet.
-- After the publish (S9): `build.fsc.fsx` on `#r "nuget: Xake.Dotnet, 4.0.0"`; deprecate and
-  unlist `Xake.Hermetic.Dotnet` and the 1.1.x betas of `Xake.Dotnet` on nuget.org.
+- `Xake.Dotnet` 4.0.0 (2026-11-03) on Xake 4.0.0, floor `[4.0.0, 5.0)`: PR #4 merged into `dev`, tag
+  `v4.0.0` (`68c786b`).
+- Still open from S9 (the owner, on nuget.org): deprecate and unlist `Xake.Hermetic.Dotnet` and the
+  1.1.x versions of `Xake.Dotnet`; all are listed and not deprecated (checked 2026-12-23).
 - `bump-base` keeps the UTF-8 BOM of `src/dotnet/Xake.Dotnet.fsproj` (it used to drop it).
 
 ## Build facts
@@ -92,15 +89,22 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Feature folders
 
-- Released in 4.4.0 (2026-11-19); open only the "Later" items of their `tracker.md`:
+- `docs/features/fsc-toolset/`, `release-5.1.0/`, `trusted-publishing/`, `self-build-toolset/`: 5.1.0 and
+  after it (2026-12-23). Open: the owner's questions in `fsc-toolset/brief.md`, the old API key on
+  nuget.org (`trusted-publishing/`).
+- `docs/features/xake5/`, `scripts-xake5/`: released in 5.0.0 (2026-11-21); open: an optional Windows VM
+  check (`xake5/`) and the "Later" items, `bump-base` among them.
+- Released in 4.4.0 (2026-11-19); what is open is in their `tracker.md` (a consumer's confirmation in
+  `deps-version/` and `source-order/`, hermetic tests on Windows in `sdk11/`, the "Later" items):
   `docs/features/sdk11/`, `lock-inputs/` (post-compile outputs through the same declaration),
   `deps-version/`, `editorconfig-paths/`, `netfx-refasm/`, `legacy-recipe/`, `source-order/`
   (test projects on Windows: testhost x64 in `App/Content`).
 - Open observation (2026-11-19, a consumer's Windows re-import): a lock whose only difference
   would be the importing SDK's patch version (`"Sdk": "8.0.427"` vs 8.0.428) is not rewritten;
   check whether that is intended and document it.
-- `docs/features/satellites/`: released in 4.3.0; open only its `tracker.md` "Later" items (run
-  folders with a referenced lock's satellites, F# satellites from a lock).
+- `docs/features/satellites/`: released in 4.3.0; open: the consumer check of the redesigned
+  API and its `tracker.md` "Later" items (run folders with a referenced lock's satellites, F#
+  satellites from a lock).
 - `docs/features/lock-version-params/`: released in 4.2.0; open only the "Later" items of its
   `tracker.md` (`FileVersion` as a token, a `Pack` helper for dependency versions).
 - `docs/features/hermetic-windows/`: the remaining work of the hermetic-on-Windows findings (moved from

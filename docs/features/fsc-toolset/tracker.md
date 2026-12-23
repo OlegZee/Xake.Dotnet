@@ -1,6 +1,6 @@
 # Tracker: fsc-toolset
 
-One line per item. Status as of 2026-12-20.
+One line per item. Status as of 2026-12-23: released in 5.1.0.
 
 ## Done
 

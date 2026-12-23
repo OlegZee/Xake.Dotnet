@@ -55,5 +55,5 @@ the 7.7.1 dotnet tool crashes on macOS). The deflate bytes differ between those 
 
 ## Next step
 
-Merged into `dev`. Release Xake.Dotnet with it, then move `build.fsc.fsx` to `FSC_TOOLSET` ("Later"
-in `tracker.md`).
+Released in 5.1.0 (PR #27); `build.fsc.fsx` is on `FSC_TOOLSET` (PR #29). Open: the owner's questions in
+`brief.md`, "Open".

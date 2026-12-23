@@ -1,10 +1,10 @@
 # Tracker: editorconfig-paths
 
-One line per item. Status as of 2026-11-19: implemented, local commit, all tests green.
+One line per item. Status as of 2026-12-23: released in 4.4.0.
 
 ## Open
 
-- [ ] Owner: review and squash-merge PR #19 (`feature/editorconfig-paths` -> `dev`); release number
+- [x] PR #19 squash-merged into `dev` (`cc6e3de`, 2026-11-19); release 4.4.0
 - [ ] Optional: an end-to-end record on the Windows VM (`win11`), if the owner wants one
 
 ## Done

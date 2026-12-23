@@ -1,11 +1,11 @@
 # Tracker: lock-inputs
 
-One line per item. Status as of 2026-11-19: implemented, local commit; fsc self-build check pending (SDK 10.0.403 not installed).
+One line per item. Status as of 2026-12-23: released in 4.4.0.
 
-## Open
+## Release
 
-- [ ] fsc self-build on SDK 10.0.403 itself: CI `build-fsc` on the PR (10.0.404 in a throwaway worktree passed, locks unchanged but the SDK lines)
-- [ ] Owner: review; push and PR `feature/lock-inputs` -> `dev` (squash); release number
+- [x] fsc self-build on SDK 10.0.403 itself: CI `build-fsc` on PR #16 (10.0.404 in a throwaway worktree passed, locks unchanged but the SDK lines)
+- [x] PR #16 squash-merged into `dev` (`d727ce3`, 2026-11-19); release 4.4.0
 
 ## Later
 

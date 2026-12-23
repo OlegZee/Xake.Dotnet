@@ -1,6 +1,6 @@
 # Session: deps-version
 
-**Released in 4.4.0 (2026-11-19).** Only the "Later" items of `tracker.md` are open.
+**Released in 4.4.0 (2026-11-19).** Open in `tracker.md`: the consumer side.
 
 Branch `feature/deps-version`, cut from `dev` at `b4853da` (4.3.0). Task B-3 of the consumer
 analysis: the project version in an application's `deps.json` from the lock (`brief.md`).
@@ -15,6 +15,5 @@ analysis: the project version in an application's `deps.json` from the lock (`br
 
 ## Next step
 
-The owner reviews and squash-merges the PR; `build-fsc` in CI checks SDK 10.0.403. After the
-merge: the consumer drops its `AssemblyInformationalVersion` overlay and re-imports (same
+PR #18 is merged. Left: the consumer drops its `AssemblyInformationalVersion` overlay and re-imports (same
 `deps.json`).

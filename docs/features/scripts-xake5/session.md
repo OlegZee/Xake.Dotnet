@@ -1,5 +1,7 @@
 # Session: scripts-xake5
 
+**Released in 5.0.0 (2026-11-21).** Only the "Later" items of `tracker.md` are open.
+
 Branch `feature/scripts-xake5`, cut from `origin/dev` `96f36de` (the Xake 5 port, PR #24,
 published as `Xake.Dotnet 5.0.0-preview.1`). Started 2026-11-21. Goal: the `Xake.Dotnet` 5.0.0
 release, on the released Xake 5.0.0.
@@ -30,7 +32,4 @@ release, on the released Xake 5.0.0.
 
 ## Next step
 
-Owner: confirm the release date and give the word to push. Then push `feature/scripts-xake5`,
-open the PR to `dev` (squash), watch CI (`build-fsc` is the fsc self-build). After the merge the
-owner tags `v5.0.0` on the squash commit; `master` follows by `--ff-only`; then `build.fsc.fsx`
-moves to `Xake.Dotnet 5.0.0`.
+None for the release. "Later" in `tracker.md`: `bump-base`.

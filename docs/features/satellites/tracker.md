@@ -1,10 +1,10 @@
 # Tracker: satellites
 
-One line per item. Status as of 2026-11-07: started.
+One line per item. Status as of 2026-12-23: released in 4.3.0.
 
 ## Open
 
-- [ ] PR #15 `feature/satellites` -> `dev` (release 4.3.0): CI green (4/4); merge
+- [x] PR #15 `feature/satellites` squash-merged into `dev` (`b4853da`, tag `v4.3.0`, 2026-11-08), CI green (4/4)
 
 - [ ] Consumer check of `4.3.0-sat.3` (the redesigned API: `Locks.satellite` with `SatelliteInputs`, `satellite { }`)
 

@@ -1,10 +1,10 @@
 # Tracker: source-order
 
-One line per item. Status as of 2026-11-19: implemented, not pushed.
+One line per item. Status as of 2026-12-23: released in 4.4.0.
 
 ## Open
 
-- [ ] PR #22 `feature/source-order` -> `dev` (squash): CI green; merge
+- [x] PR #22 `feature/source-order` squash-merged into `dev` (`2f89bfd`, 2026-11-19), CI green
 - [ ] Confirm the `Options` cause against one of the consumer's 4 test-project lock pairs (the consumer's re-import with the next preview)
 
 ## Later (out of scope)

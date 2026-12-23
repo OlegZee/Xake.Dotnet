@@ -22,8 +22,8 @@ locks work as they are.
   A lock no longer needs the SDK that recorded it for fsc, and `HERMETIC=on` accepts fsc without an exact
   `global.json` pin.
 - **Revisions.** A fourth version part is a packaging-only revision of a compiler package.
-  `toolset "10.0.405"` takes the newest revision NuGet finds (a restore of `10.0.405.*`;
-  `NUGET_FETCH=off`: the newest in the package folder); `"10.0.405.1"` or `"10.0.405.0"` is exact.
+  `toolset "10.0.403"` takes the newest revision NuGet finds (a restore of `10.0.403.*`;
+  `NUGET_FETCH=off`: the newest in the package folder); `"10.0.403.1"` or `"10.0.403.0"` is exact.
   A lock records the resolved revision; `update-locks` may move it to a newer one.
   `DotNetFwk.restoreLatestRevision` and `DotNetFwk.normalizeVersion` are the primitives.
 - A compiler that is ReadyToRun for another platform (a published compiler package's

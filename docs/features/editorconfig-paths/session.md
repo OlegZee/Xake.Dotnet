@@ -1,6 +1,6 @@
 # Session: editorconfig-paths (B-1)
 
-**Released in 4.4.0 (2026-11-19).** Only the "Later" items of `tracker.md` are open.
+**Released in 4.4.0 (2026-11-19).** Open in `tracker.md`: an optional record on the Windows VM.
 
 Branch `feature/editorconfig-paths`, cut from `dev` `d727ce3`. Only `src/hermetic/Import.fs`
 changes; B-5 and B-4 (also `Import.fs`) wait for this one. Do not touch PR #12.
@@ -16,5 +16,4 @@ changes; B-5 and B-4 (also `Import.fs`) wait for this one. Do not touch PR #12.
 
 ## Next step
 
-PR OlegZee/Xake.Dotnet#19 open (pushed 2026-11-19): owner review, CI, squash-merge into `dev`.
-Then B-5, B-4 on `Import.fs`.
+PR OlegZee/Xake.Dotnet#19 is merged, and so are B-5 (#20) and B-4 (#21).

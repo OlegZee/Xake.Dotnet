@@ -1,6 +1,6 @@
 # Tracker: netfx-refasm
 
-One line per item. Status as of 2026-11-19: implemented, local commit; waiting for the owner's review.
+One line per item. Status as of 2026-12-23: released in 4.4.0.
 
 ## Done
 
@@ -11,11 +11,11 @@ One line per item. Status as of 2026-11-19: implemented, local commit; waiting f
 - [x] Tests: `NetFxReferenceTests.fs` (package + CPM + GAC-only reference + build, the configured version, other frameworks byte-identical), `recordGlobals` in `RecordTests.fs`
 - [x] Windows acceptance on the VM (`windows/`): SDK 10.0.404 and 8.0.428 pass; locks byte-identical to macOS
 
-## Open
+## Release
 
 - [x] `build test pack`: all green
 - [x] fsc self-build: no update (its locks come from descriptions, not `Import.record`)
-- [ ] Owner: review, push, PR to `dev` (squash)
+- [x] PR #20 squash-merged into `dev` (`b82100b`, 2026-11-19)
 
 ## Later
 
