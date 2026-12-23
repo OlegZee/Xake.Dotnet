@@ -1,6 +1,6 @@
 # Session: sdk11
 
-**Released in 4.4.0 (2026-11-19).** Only the "Later" items of `tracker.md` are open.
+**Released in 4.4.0 (2026-11-19).** Open in `tracker.md`: the hermetic tests on Windows.
 
 Branch `bugfix/sdk11` from `dev` (`b4853da`). GitHub's runner images ship SDK 11.0.100 since
 2026-11-16; `global.json` (8.0.0, `rollForward: latestMajor`) runs the tests on it, and CI
@@ -30,4 +30,4 @@ failed on every PR (first seen on PR #16).
 
 ## Next step
 
-Report to the owner; on approval push and open the PR to `dev`. No CI SDK pin was needed.
+PR #17 is merged; no CI SDK pin was needed. Left: `tracker.md`, "Open".

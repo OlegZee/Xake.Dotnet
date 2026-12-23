@@ -1,6 +1,6 @@
 # Session: legacy-recipe
 
-**Released in 4.4.0 (2026-11-19).** Only the "Later" items of `tracker.md` are open.
+**Released in 4.4.0 (2026-11-19).** Nothing is open.
 
 Branch `feature/legacy-recipe` from `dev` at `b82100b` (B-5 #20 included). Task B-4: legacy
 (non-SDK) csproj are not supported natively; an import overlay recipe in the docs
@@ -24,8 +24,7 @@ Owner approved the design (decisions in `brief.md`). Implemented; pushed on the 
 
 ## Next step
 
-PR #21 (https://github.com/OlegZee/Xake.Dotnet/pull/21): CI green, then the owner squash-merges it
-into `dev`. Then Xake.Dotnet 4.4.0 is tagged.
+None: PR #21 (https://github.com/OlegZee/Xake.Dotnet/pull/21) is merged, 4.4.0 is released.
 
 ## Probe (2026-11-19, before the design)
 

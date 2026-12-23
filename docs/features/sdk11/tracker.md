@@ -1,11 +1,11 @@
 # Tracker: sdk11
 
-One line per item. Status as of 2026-11-19: fixed locally (build test pack green on SDK 11.0.100, macOS), not pushed.
+One line per item. Status as of 2026-12-23: released in 4.4.0.
 
 ## Open
 
-- [ ] Owner: push `bugfix/sdk11`, PR -> `dev`; CI on the SDK 11 runner images (`build`, `xake-latest`, `windows`)
-- [ ] Windows: not run locally; the variables are set (not removed), so the runtime's handling of null values does not matter there
+- [x] PR #17 squash-merged into `dev` (`c4e8982`, 2026-11-19); CI green on the runner images (`build`, `xake-latest`, `windows`)
+- [ ] Windows: `src/hermetic.tests` not run (CI `windows` runs `src/dotnet.tests` only); the variables are set (not removed), so the runtime's handling of null values does not matter there
 
 ## Done
 

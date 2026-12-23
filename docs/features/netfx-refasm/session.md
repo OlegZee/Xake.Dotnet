@@ -34,4 +34,4 @@ Implemented, committed locally, not pushed.
 
 ## Next step
 
-The owner's review. On their word: push `feature/netfx-refasm`, PR to `dev` (squash).
+None: PR #20 is merged.

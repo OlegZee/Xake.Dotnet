@@ -295,15 +295,15 @@ revision of a version:
 
 | `toolset` | the compiler package |
 |---|---|
-| `"10.0.405"` | the newest revision: the highest of `10.0.405`, `10.0.405.1`, ... that NuGet finds (`DotNetFwk.restoreLatestRevision`, a restore of the floating `10.0.405.*`; with `NUGET_FETCH=off`, the highest already in the package folder) |
-| `"10.0.405.1"`, `"10.0.405.0"` | exactly that one (`.0` is the first publication, `10.0.405`) |
+| `"10.0.403"` | the newest revision: the highest of `10.0.403`, `10.0.403.1`, ... that NuGet finds (`DotNetFwk.restoreLatestRevision`, a restore of the floating `10.0.403.*`; with `NUGET_FETCH=off`, the highest already in the package folder) |
+| `"10.0.403.1"`, `"10.0.403.0"` | exactly that one (`.0` is the first publication, `10.0.403`; `.1` exists only once a repackaging is published) |
 | `"11.0.100-preview.3.25201.16"` | exactly that one (a prerelease never floats) |
 
 A lock records the revision it resolved, so a replay never floats; `update-locks` (any re-recording)
 resolves a bare version again and moves to a newer revision, which changes the lock's path but
 not the compiler. A lock's package graph lists the compiler package (with its nupkg sha512)
 only when the project also references it, for example
-`<PackageReference Include="Xake.FSharp.Compiler" Version="10.0.405" PrivateAssets="all" />`;
+`<PackageReference Include="Xake.FSharp.Compiler" Version="10.0.403" PrivateAssets="all" />`;
 the graph then keeps that version until `LOCK_REFRESH=Xake.FSharp.Compiler`, so refresh it together
 with `toolset`. Otherwise the replay restores it by id and version and checks `fsc.dll` against the lock's hash,
 not the nupkg (as for the csc toolset and reference packs). `toolset` replaces the compiler

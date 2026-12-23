@@ -1,14 +1,14 @@
 # Tracker: scripts-xake5
 
-One line per item. Status as of 2026-11-21.
+One line per item. Status as of 2026-12-23: released in 5.0.0; "Later" is open.
 
-## Open
+## Release
 
-- [ ] Owner: the release date in `docs/release-notes.md` (2026-11-21 written; or the merge day)
-- [ ] Push and PR `feature/scripts-xake5` -> `dev` (squash) on the owner's word in this session
-- [ ] CI `build-fsc` confirms the fsc self-build on SDK 10.0.403 (not installed here)
-- [ ] After the merge: the owner tags `v5.0.0` on the squash commit; `master` follows by `--ff-only`
-- [ ] After the publish: `build.fsc.fsx` on `#r "nuget: Xake.Dotnet, 5.0.0"`
+- [x] The release date in `docs/release-notes.md`: 2026-11-21, also the merge day
+- [x] PR #25 `feature/scripts-xake5` squash-merged into `dev` (`41fa6e8`, 2026-11-21)
+- [x] CI `build-fsc` confirms the fsc self-build on SDK 10.0.403 (PR #25)
+- [x] Tag `v5.0.0` on `41fa6e8`, published 2026-11-21; `master` followed
+- [x] After the publish: `build.fsc.fsx` on `#r "nuget: Xake.Dotnet, 5.0.0"` (PR #27, `3289ba4`)
 
 ## Later (out of scope, proposals for the owner)
 

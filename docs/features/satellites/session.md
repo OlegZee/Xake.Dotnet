@@ -1,5 +1,7 @@
 # Session: satellites
 
+**Released in 4.3.0 (2026-11-08).** Open in `tracker.md`: the consumer check of the redesigned API, and "Later".
+
 Branch `feature/satellites` from `dev` at `51baf23` (after 4.2.0). Goal and design: `brief.md`;
 items: `tracker.md`.
 
@@ -55,7 +57,7 @@ items: `tracker.md`.
 
 ## Next step
 
-1. When the owner says so: push to PR #15, CI; preview `4.3.0-sat.3` to the consumer's session
+1. PR #15 is merged. No result of the consumer check of the redesigned API is recorded
    (re-import changes the locks of localized projects once more; `satelliteWith`/`satelliteFrom`
    callers move to `Locks.satellite ... { SatelliteInputs.Default with Resources = ... }`).
 2. Windows: run the satellite tests on the VM (`ssh win11`, SDK 8.0.301/9.0.304) if wanted.

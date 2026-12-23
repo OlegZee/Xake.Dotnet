@@ -1,5 +1,7 @@
 # Session: xake5
 
+**Merged (PR #24), released in 5.0.0 (2026-11-21).** Open in `tracker.md`: the optional Windows VM check, and "Later".
+
 Branch `feature/xake5`, cut from `origin/dev` `61b3b07` (= release 4.4.0). Started 2026-11-19.
 
 ## Where things stand
@@ -17,6 +19,4 @@ Branch `feature/xake5`, cut from `origin/dev` `61b3b07` (= release 4.4.0). Start
 
 ## Next step
 
-Report to the owner; on the owner's word in this session push `feature/xake5` and open the PR to
-`dev` (squash). After merge the owner tags `v5.0.0-preview.1`; then the follow-up moves both
-scripts' `#r` lines (tracker "Open").
+None: the follow-up was `docs/features/scripts-xake5/`.

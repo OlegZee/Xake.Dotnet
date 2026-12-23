@@ -23,7 +23,7 @@ One line per item. Status as of 2026-11-03. "Xake" means the engine repository; 
 
 ## Deferred (owner decisions, not started)
 
-- [ ] Satellite assemblies in imported locks (PR5, S71 stays closed): capture msbuild's satellite `Csc` call, fail under invariant globalization, C# first (interview 25-28); needs a second re-import at the consumer
+- [x] Satellite assemblies in imported locks: S71 reopened, released in 4.3.0 (PR #15, `docs/features/satellites/`), composed from the main compile, not captured. The plan was (PR5): capture msbuild's satellite `Csc` call, fail under invariant globalization, C# first (interview 25-28); needs a second re-import at the consumer
 - [ ] Build log defects (PR4, owner: not now; flush on exit fixed by OlegZee/Xake#123; remaining: name clash, relative name, hard-coded "See build.log"): engine-side, tracked in Xake
 - [ ] Consumer validation on Windows (the owner's)
 

@@ -1,6 +1,6 @@
 # Tracker: xake5
 
-One line per item. Status as of 2026-11-19: implemented, not pushed.
+One line per item. Status as of 2026-12-23: released in 5.0.0.
 
 ## Open
 

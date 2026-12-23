@@ -1,6 +1,6 @@
 # Session: source-order
 
-**Released in 4.4.0 (2026-11-19).** Only the "Later" items of `tracker.md` are open.
+**Released in 4.4.0 (2026-11-19).** Open in `tracker.md`: the consumer's confirmation of the `Options` cause, and "Later".
 
 Branch `feature/source-order`, cut from `origin/dev` `b82100b` (4.4.0-preview.1 content).
 
@@ -12,8 +12,8 @@ Branch `feature/source-order`, cut from `origin/dev` `b82100b` (4.4.0-preview.1 
 
 ## Next step
 
-PR #22 open (pushed 2026-11-19): wait for CI (incl. `build-fsc`), then squash-merge into `dev`. Then the
-consumer re-imports on both OSes with the next preview and compares (also confirms the `Options` cause).
+PR #22 is merged. Left: compare one of the consumer's 4 test-project lock pairs to confirm the
+`Options` cause.
 
 ## Probe recipe
 

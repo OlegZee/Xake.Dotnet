@@ -1,6 +1,6 @@
 # Tracker: legacy-recipe
 
-One line per item. Status as of 2026-11-19: PR #21 open; waiting for CI and the merge.
+One line per item. Status as of 2026-12-23: released in 4.4.0.
 
 ## Done
 
@@ -10,7 +10,7 @@ One line per item. Status as of 2026-11-19: PR #21 open; waiting for CI and the 
 - [x] SDK project through the overlay: no change but the overlay as an import input
 - [x] Design report with the line budget to the orchestrator
 
-## Open
+## Implementation and release
 
 - [x] Owner: approve the design (guard checks and message suffix; C's placement)
 - [x] `docs/legacy-projects.md` (recipe verbatim, how to pass it, staleness, limits, today's failure)
@@ -20,4 +20,4 @@ One line per item. Status as of 2026-11-19: PR #21 open; waiting for CI and the 
 - [x] `dotnet fsi build.fsx -- -- build test pack`
 - [x] Windows acceptance on the VM (`windows/` kit, packed package)
 - [x] Push, PR #21 to `dev`
-- [ ] CI green; owner squash-merges
+- [x] CI green; PR #21 squash-merged into `dev` (`2fd8dc5`, 2026-11-19)
