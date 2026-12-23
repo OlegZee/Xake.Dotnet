@@ -11,15 +11,15 @@ own are in [README.md](README.md). The engine's docs:
 
 | File | What it is | Read when | Lines | Date | Status |
 |---|---|---|---|---|---|
-| [README.md](README.md) | package entry: what 0.2 adds and breaks, the pieces, two ways in (composed `csc {}`/`fsc {}` with `lock`, or `Project.import`), building from source | first look at the package | ~170 | 2026-10-11 | current |
-| [workflows.md](workflows.md) | team flows: A composed lock, B imported msbuild project, C fresh machine, D CI, E release, F offline, G troubleshooting, gaps | deciding how a repo lives with locks; §B for import-based builds like `build.fsc.fsx` | ~790 | 2026-11-03 | current; the **(run)** marks were run on Xake 3.4 / hermetic 0.1 |
-| [hermetic-mode.md](hermetic-mode.md) | `HERMETIC=on`: the invariant (no path outside `$(ProjectRoot)`/`$(NuGetPackageRoot)` unless a prerequisite), messages 1-11, pending (SDK restore, F# toolset, netN.0 imports) | the mode or the SDK pin comes up | ~180 | 2026-10-11 | current, shipped in 3.6 / 0.2 |
+| [README.md](README.md) | package entry: what 0.2 adds and breaks, the pieces, two ways in (composed `csc {}`/`fsc {}` with `lock`, or `Project.import`), building from source | first look at the package | ~170 | 2026-12-23 | current |
+| [workflows.md](workflows.md) | team flows: A composed lock, B imported msbuild project, C fresh machine, D CI, E release, F offline, G troubleshooting, gaps | deciding how a repo lives with locks; §B for import-based builds like `build.fsc.fsx` | ~790 | 2026-12-23 | current; the **(run)** marks were run on Xake 3.4 / hermetic 0.1 |
+| [hermetic-mode.md](hermetic-mode.md) | `HERMETIC=on`: the invariant (no path outside `$(ProjectRoot)`/`$(NuGetPackageRoot)` unless a prerequisite), messages 1-11, pending (SDK restore, netN.0 imports) | the mode or the SDK pin comes up | ~180 | 2026-12-23 | current, shipped in 3.6 / 0.2 |
 
 ## The lock
 
 | File | What it is | Read when | Lines | Date | Status |
 |---|---|---|---|---|---|
-| [lock.md](lock.md) | the lock: format, "API at a glance" table, F# entries, prerequisites, hermetic mode, replay (`Lock.compile`), `Project.import`, `csc/fsc { lock }`, CI flag, `nofetch` | any work with locks; the API table (top ~60 lines) is usually enough | ~1910 | 2026-11-03 | current |
+| [lock.md](lock.md) | the lock: format, "API at a glance" table, F# entries, prerequisites, hermetic mode, replay (`Lock.compile`), `Project.import`, `csc/fsc { lock }`, CI flag, `nofetch` | any work with locks; the API table (top ~60 lines) is usually enough | ~1910 | 2026-12-23 | current |
 | [../legacy-projects.md](../legacy-projects.md) | legacy (non-SDK) csproj: the import overlay (framework, package resolution, XAML, reference assemblies) and the import's failure without it | importing a project without `Sdk=` | ~120 | 2026-11-19 | current, shipped in 4.4.0 |
 | [versioning.md](versioning.md) | the version as a token in a recorded lock: `RecordOptions.VersionToken`, the suffix per build (`Locks.Settings.VersionSuffixes`, `Versions`), mask order, rebuilds, `Locks.versionOf` for packages | setting up CI versioning (build numbers, channels, a suffix per project group) | ~430 | 2026-11-07 | current, shipped in 4.2.0 |
 | [restore.md](restore.md) | `Restore`: fetch the packages a lock names into a chosen folder, verify sha512 | clean machine, package folder, `NUGET_PACKAGES`/`NUGET_FETCH` | ~240 | 2026-10-11 | current |

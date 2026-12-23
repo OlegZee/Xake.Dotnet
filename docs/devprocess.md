@@ -13,7 +13,8 @@ covers what differs here.
 ## Branch workflow
 
 1. Create a feature branch from `dev`, push it, open a pull request to `dev`
-2. Wait for the checks (`build`, `build-fsc`, `xake-latest`, `windows`), fix, merge with squash
+2. Wait for the checks (`build`, `build-fsc`, `xake-latest`, `windows`, `windows-arm64`), fix, merge
+   with squash
 
 The history-import pull requests (`tools/import-from-xake.py`) are merged with **"Create a merge
 commit"**: a squash would drop the imported history, a rebase would rewrite it.
@@ -34,7 +35,7 @@ dotnet fsi build.fsx -- -- build test pack
   dependency on `Xake`, none on `Xake.Hermetic.Dotnet`, `Xake.Dotnet.dll/.xml` and
   `Xake.Hermetic.Dotnet.dll/.xml` in `lib/net462/` and `lib/netstandard2.0/`, no `Xake.dll`.
 - `-d XAKE_VERSION=<version or range>` builds and tests against another `Xake` than the
-  project file's range (CI's `xake-latest` uses `4.*-*`).
+  project file's range (CI's `xake-latest` uses `5.*-*`).
 
 The test projects reference `src/dotnet` (and `src/hermetic`); the engine reaches them through
 `src/dotnet`'s package reference.
@@ -51,7 +52,7 @@ The test projects reference `src/dotnet` (and `src/hermetic`); the engine reache
   when the code needs a newer engine:
 
   ```bash
-  dotnet fsi build.fsc.fsx -- -- bump-base -d XAKE_FLOOR=4.0.1   # default: the newest on nuget.org
+  dotnet fsi build.fsc.fsx -- -- bump-base -d XAKE_FLOOR=5.0.1   # default: the newest on nuget.org
   ```
 
   It refuses a version nuget.org does not list, rewrites the floor, re-imports the descriptions

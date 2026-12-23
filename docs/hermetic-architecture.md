@@ -69,8 +69,9 @@ The brief calls the result "mostly hermetic", and that is the honest word.
 - **The package cache is trusted by path and checked by hash.** The per-file SHA-256 check is the
   real gate. The package-level check compares the lock's SHA-512 with the `contentHash` NuGet
   wrote into `.nupkg.metadata`; it does not re-hash the `.nupkg`.
-- **The SDK is a prerequisite, not a package.** fsc has no package, so an F# lock always names
-  `$(DotnetRoot)/sdk/<v>/FSharp/fsc.dll`. An imported C# lock names the SDK's csc and analyzers,
+- **The SDK is a prerequisite, not a package.** A composed F# lock names
+  `$(DotnetRoot)/sdk/<v>/FSharp/fsc.dll` when no toolset is set (`FSC_TOOLSET`, since 5.1, takes fsc
+  from the package `Xake.FSharp.Compiler`). An imported C# lock names the SDK's csc and analyzers,
   unless the project references the compiler package. A composed C# lock names the SDK's csc
   when no toolset is set. Under an exact `global.json` pin the lock records the SDK as a
   `dotnet-sdk` prerequisite. A replay checks the prerequisite first. Without the exact pin the
@@ -78,7 +79,8 @@ The brief calls the result "mostly hermetic", and that is the honest word.
   (imported) entry carries the prerequisite of the SDK that recorded it exactly when it names a
   file under `sdk/<v>/` (since 0.6): a C# project on `Microsoft.Net.Compilers.Toolset`
   (`RoslynCompilerType=Toolset`) and `Microsoft.CodeAnalysis.NetAnalyzers` records none and
-  replays with no SDK installed (`SdkFreeImportTests.fs`). fsc stays the remaining case.
+  replays with no SDK installed (`SdkFreeImportTests.fs`). An F# project does the same by
+  referencing `Xake.FSharp.Compiler` (tried on a netstandard2.0 library; no test covers it).
 - **A targeting pack is the installation's or the package's.** A `pack:` identity resolves to
   the copy whose hash the lock recorded (`Lock.Identity.toPathHashed`): `$(DotnetRoot)/packs/`
   when this .NET has the file with that hash, else the package of the same id and version in
@@ -97,9 +99,9 @@ The brief calls the result "mostly hermetic", and that is the honest word.
   version in the path and in the prerequisite identifies the compiler. A compiler from a package
   keeps its hash.
 - **An import cannot choose the compiler.** `Project.import` records the compiler that msbuild
-  wires up: the SDK's, or the compiler package that the project itself references. `ImportOptions` has no toolset field, and the import does not read `CSC_TOOLSET`. The
-  description route can choose it: `Locks.generate` composes through `Csc.ofSettings`, which reads
-  `CSC_TOOLSET` (C# only; section 5).
+  wires up: the SDK's, or the compiler package that the project itself references. `ImportOptions` has no toolset field, and the import does not read `CSC_TOOLSET` or `FSC_TOOLSET`. The
+  description route can choose it: `Locks.generate` composes through `Csc.ofSettings` and
+  `Fsc.ofSettings`, which read them (section 5).
 - **Byte identity across machines** also needs the same checkout path (csc embeds absolute
   source paths in the PDB and, under `/deterministic`, in the PE) or a `/pathmap`.
 - **Obfuscation, installers, policy gates, provenance statements** are not built.
@@ -307,6 +309,12 @@ newest SDK, and `ofSettings` traces the probe's warning (`DotNetFwk.sdkProbeWarn
 is cached per project root for the process; `DotNetFwk.locateFramework` (no build context)
 probes from the current directory.
 
+`Fsc.ofSettings` has the same order: the block's `toolset`, `FSC_TOOLSET`, then the SDK's
+`FSharp/fsc.dll` (there is no `fscpath`). The package is `Xake.FSharp.Compiler/<version>`, or
+`<id>/<version>`; a three-part version takes its newest revision
+(`DotNetFwk.restoreLatestRevision`). `CompilerRunner` decides how that compiler runs on this
+platform ([tasks.md](tasks.md#fsc)).
+
 ### Dependency direction
 
 ```
@@ -438,7 +446,7 @@ plus `toolset`, `noserver`, `keepalive` and `resolve`, the marker `CscRequest`, 
 | `normalizedPackageRoot root` | the package folder in effect (`None` = the machine's cache), forward slashes, no trailing slash |
 | `restoreProjectText packages` | the synthesized restore project: `netstandard2.0`, `DisableImplicitFrameworkReferences`, one `PackageDownload` per package at an exact `[version]` |
 | `downloadPackages root packages` | (`None` = `packageRoot ()`; with fetching off, fails naming the missing packages) one `dotnet restore` of that project under `obj/xake/restore/<n>/` of the project root (so `nuget.config` is found), with the repository's `Directory.Build.*` and central package management switched off, `NUGET_PACKAGES` pointed at the folder |
-| `restorePackage root id version` | the package directory (`None` = `packageRoot ()`), downloading it first when absent (failing when fetching is off); `csc { toolset }` and `CSC_TOOLSET` use it |
+| `restorePackage root id version` | the package directory (`None` = `packageRoot ()`), downloading it first when absent (failing when fetching is off); the csc and fsc toolsets use it |
 | `locateFrameworkIn root fwk` | the toolchain for a framework, the SDK being the one `dotnet --version` reports in `root` (`global.json`); memoized per (root, framework) |
 | `locateFramework fwk` | `locateFrameworkIn` with the current directory as the root |
 | `sdkProbeWarning root` | the probe's warning for `root` (a `global.json` pin it could not honour), once that root has been probed |
@@ -827,7 +835,7 @@ project references first. A phony target `update-locks` needs all lock rules. Ge
 explicit for the same reason as the import.
 
 - Each entry comes from `csc/fsc { targetfwk; out; ref; project; config; packages; resolve }`.
-  So the lock is what the composed task would compile. `CSC_TOOLSET` applies to C# entries.
+  So the lock is what the composed task would compile. `CSC_TOOLSET` applies to C# entries, `FSC_TOOLSET` to F# ones.
 - The entry has no `/out:` (`-o`). The output path belongs to the build (`Locks.compileAs`).
 - Packages come from `Described.restore`. A version that the current lock holds is passed as an
   exact version, so it does not float. `LOCK_REFRESH=<ids|*>` lets the named packages resolve
@@ -1036,7 +1044,7 @@ run: base 258 passed and 1 skipped, hermetic 118 passed, 0 warnings in both libr
 
 | Item | Detail |
 |---|---|
-| The F# compiler is the SDK's | done in Xake 3.5 / hermetic 0.2: `Fsc.run` shares the runner with `Csc.run`, F# entries are in the lock, `Project.import` reads an fsproj, `Fsproj` is gone. What remains: no package carries a current F# compiler, so an F# lock names `<sdk>/FSharp/fsc.dll` and is reproducible only under an exact SDK pin. Since 0.3 that compiler has no hash in the lock: the SDK version identifies it, so one lock builds on every OS and architecture that has that SDK; `FscArgs` does not treat `--embed:` as a path switch, so an imported fsproj keeps msbuild's relative `--embed:obj/...` values (they resolve against the entry's `Directory`, and the output is byte-identical) |
+| The F# compiler | done in Xake 3.5 / hermetic 0.2: `Fsc.run` shares the runner with `Csc.run`, F# entries are in the lock, `Project.import` reads an fsproj, `Fsproj` is gone. Since 5.1 it can come from the package `Xake.FSharp.Compiler` (`toolset`, `FSC_TOOLSET`), hashed in the lock; without it an F# lock names `<sdk>/FSharp/fsc.dll` and is reproducible only under an exact SDK pin. Since 0.3 the SDK's compiler has no hash in the lock: the SDK version identifies it, so one lock builds on every OS and architecture that has that SDK; `FscArgs` does not treat `--embed:` as a path switch, so an imported fsproj keeps msbuild's relative `--embed:obj/...` values (they resolve against the entry's `Directory`, and the output is byte-identical) |
 | The net462 resx path | `Impl.compileResx` has two bodies on purpose: net462 uses `ResXResourceReader` (typed values, file refs), netstandard2.0 uses `Resx.compile`, which reads plain string values only and throws on typed entries. The runner calls `Resx.compile` for a missing `.resources`. No byte-identity claim is made for net462 |
 | The base as a dependency | until Xake 4.0 `src/hermetic` builds on the in-repo `src/core`/`src/dotnet` (ProjectReferences; `Xake.dll` ships inside package `Xake`), and its nupkg depends on package `Xake` at the version of the same build (`-p:XakePackageVersion`), so a hermetic release goes out together with a Xake release (0.11 with Xake 4.0). 0.10 and older are on the published base with a range: `Xake [3.7.0.26, 3.8)` for 0.3, `[3.14.0.45, 4.0)` for 0.10; F# records are not binary-compatible when a base minor adds a field (`Csc`/`Fsc` gained fields in 3.x minors, 3.6 added `RuntimeConfig`), which is why the records the package builds do not grow until 4.0 (docs/devprocess.md) |
 | The fsx bootstrap | on this branch `build.fsx` bootstraps from `#r "nuget: Xake, 3.4.0.21"`, and `build.fsc.fsx` from that and `#r "nuget: Xake.Hermetic.Dotnet, 0.1.0.22"` (exact published versions); `build.fsx` stays on the base package only. #50 reworks `build.fsc.fsx` to `#r` the released 3.7 and 0.3 packages and to build from descriptions and locks. A fix in `src/hermetic` reaches `build.fsc.fsx` only after a release and a bump, or through a temporary `#r` on a copy of the built dlls (docs/devprocess.md) |
@@ -1048,7 +1056,7 @@ run: base 258 passed and 1 skipped, hermetic 118 passed, 0 warnings in both libr
 | Project-reference remap heuristic | keying the remap on "recorded hash is empty" breaks when a stale `bin/Release` output existed at import time (it gets hashed). `the repo-a verification script` keys on the name matching another entry of the same framework; `import.fsx` still uses the empty-hash key |
 | MSB3577 interop | on a project with two same-named `.resx`, the msbuild baseline fails in a tree where Xake wrote `.resources` into msbuild's `obj/xake/...` paths. Likely fix: write imported `.resources` under a path Xake owns; the manifest name, not the path, is embedded |
 | `Generated` / `.resources` are not engine targets | the runner writes them inline; a rule factory would make them first-class targets (review item, waits for a second consumer) |
-| Restore scope | only what the compilation reads is restored (compiler, references, analyzers), not the whole package graph; `csc { toolset }` and `CSC_TOOLSET` restore the compiler package into the build's package folder (`DotNetFwk.packageRoot`) |
+| Restore scope | only what the compilation reads is restored (compiler, references, analyzers), not the whole package graph; `toolset`, `CSC_TOOLSET` and `FSC_TOOLSET` restore the compiler package into the build's package folder (`DotNetFwk.packageRoot`) |
 | Package integrity | the nupkg is not re-hashed; the check trusts `.nupkg.metadata`. The per-file SHA-256 is the real gate |
 | `StrongName.signFile` | re-signs but does not recompute `CheckSum`; use `normalise`, or `checksum` after it |
 | `Verify.verdict` and signer padding | a certificate table must start 8-byte aligned; when the unsigned file is not, the padding shows as a short `Content` range and the verdict says "content differs". PE files are 512-byte aligned in practice |

@@ -2,8 +2,8 @@
 
 Status: **shipped** in Xake 3.6 (the resolve-side gate in `Csc.ofSettings`/`Fsc.ofSettings`,
 messages 1 to 8) and Xake.Hermetic.Dotnet 0.2 (the lock side: `Entry.Prerequisites`, messages 9
-to 11). **Pending**: SDK restore, an F# compiler toolset, and imports of `netN.0` projects
-([Pending](#pending)).
+to 11); the F# compiler from a package (`FSC_TOOLSET`) in `Xake.Dotnet` 5.1. **Pending**: SDK
+restore and imports of `netN.0` projects ([Pending](#pending)).
 
 ## Purpose
 
@@ -50,7 +50,8 @@ under `$(DotnetRoot)/sdk/<version>/` and nothing else (in particular not
   `Microsoft.Net.Compilers.Toolset` itself imports with a compiler under `$(NuGetPackageRoot)`.)
 
 A composed `csc {}` never needs it: `Microsoft.Net.Compilers.Toolset` replaces the compiler, and
-every reference has a package. So under `HERMETIC=on` a composed csc must use `CSC_TOOLSET`.
+every reference has a package. So under `HERMETIC=on` a composed csc must use `CSC_TOOLSET`. A
+composed `fsc {}` has the choice: `FSC_TOOLSET`, or the SDK as a prerequisite.
 
 **How it is declared.** The SDK is a prerequisite only when `global.json` (searched upwards from
 the project root, as the host does) pins it exactly: `"version": "<v>", "rollForward":
@@ -99,13 +100,13 @@ content rule belongs to the build definition, not to the machine.
 |---|---|---|
 | Package folder | the build variable `NUGET_PACKAGES`, or its default `.packages` (the folder to cache and ship) | always satisfied since Xake 4.0 (before: unset meant the machine's folder, and resolve failed asking for it) |
 | csc compiler | `CSC_TOOLSET` (or `toolset` in the block) | resolve fails naming the SDK csc path |
-| fsc compiler | `global.json` exact pin; the SDK is the prerequisite (its identity: no hash of `fsc.dll`) | resolve fails naming the pin found |
+| fsc compiler | `FSC_TOOLSET` (or `toolset` in the block); else a `global.json` exact pin, the SDK being the prerequisite (its identity: no hash of `fsc.dll`) | resolve fails naming the pin found |
 | `netN.0` references | a `NETCORE_REF_VERSION` entry for that major.minor (then always the NuGet `Microsoft.NETCore.App.Ref`) | resolve fails naming the `packs/` path and the version this SDK bundles |
 | `netstandard2.0` references | `NETStandard.Library` (pinned package, default 2.0.3) | nothing to do |
 | `netstandard2.1` references | `NETStandard.Library.Ref` 2.1.0 package | nothing to do |
 | .NET Framework references | `Microsoft.NETFramework.ReferenceAssemblies.<moniker>` (pinned, default 1.0.3) | nothing to do |
 | fsc .NET Framework below 4.7.1: `netstandard.dll` facade | `Microsoft.NET.Build.Extensions` 2.2.101 package (byte-identical to the SDK's) | nothing to do |
-| fsc `netN.0` default `FSharp.Core` | `FSHARP_CORE_VERSION` set explicitly, or a `ref` to an `FSharp.Core.dll` | resolve fails naming the SDK's `FSharp.Core.dll` |
+| fsc `netN.0` default `FSharp.Core` | the `FSharp.Core` package: always with a toolset; with the SDK's fsc, `FSHARP_CORE_VERSION` set explicitly, or a `ref` to an `FSharp.Core.dll` | resolve fails naming the SDK's `FSharp.Core.dll` |
 | fsc netstandard / .NET Framework `FSharp.Core` | `FSharp.Core` package (default 8.0.100) | nothing to do |
 | Import: compiler, analyzers | `global.json` exact pin; the SDK is the prerequisite | import fails (message 11) |
 | Import: .NET Framework references | `RecordOptions.NetFxReferenceAssemblies = Package` (the default): the package on every OS, installed packs hidden | `Installed` on Windows with a pack: import fails naming the `Program Files` path |
@@ -148,15 +149,17 @@ project }`), so the rules above apply to it as written, at both ends: `update-lo
 `HERMETIC=on` resolves under the mode (messages 1 to 8) and refuses an incomplete lock (message
 9); `build` (`Locks.compileAs`) refuses a lock that names a path outside the roots (message 10).
 
-- **F#**: pin the SDK exactly in `global.json` (found from the project root upwards). The
-  generation records the `dotnet-sdk <v>` prerequisite exactly as `Lock.record` does, and it
+- **F#**: set `FSC_TOOLSET`, and the lock names the compiler package and no prerequisite (this
+  repository's own `build.fsc.fsx` does). Or pin the SDK exactly in `global.json` (found from the
+  project root upwards): the generation records the `dotnet-sdk <v>` prerequisite exactly as `Lock.record` does, and it
   covers `fsc.dll`; without the pin it warns ("depends on the .NET SDK ... global.json does not
   pin it exactly") and the mode refuses (message 6).
 - **C#**: set `CSC_TOOLSET`; the SDK's csc is not covered by the prerequisite for a generated
   lock (msbuild did not choose it, the description did), so without the toolset `update-locks`
   fails with message 3, and a lock generated without the mode is refused at build (message 10).
 - **Everything else** as for any composed compilation: `NUGET_PACKAGES` (the script variable),
-  `NETCORE_REF_VERSION` for `netN.0`, `FSHARP_CORE_VERSION` for an F# `netN.0` default.
+  `NETCORE_REF_VERSION` for `netN.0`, `FSHARP_CORE_VERSION` for an F# `netN.0` default without a
+  toolset.
 - **Sibling checkouts**: the extra roots of `Locks.generateWith`/`compileAsWith`
   ([lock.md](lock.md#extra-roots-for-generated-locks)) count as project roots.
 
@@ -178,7 +181,13 @@ lock is refused (message 3); without the pin the generation warns and records no
 
 ## The fsc compromise, spelled out
 
-A hermetic fsc build is "packages plus one SDK": `fsc.dll` from
+With `FSC_TOOLSET` no SDK is a prerequisite: the compiler comes from the package folder. Its limits:
+the lock hashes `tools/fsharp/fsc.dll` only; the package's other files are covered by the nupkg's
+sha512 when it is fetched, and the compiler Windows runs (`tools/fsharp-<rid>/`) by the package's
+`provenance.json` ([../tasks.md](../tasks.md#fsc)). The .NET runtime fsc runs on comes from the machine
+and is not recorded.
+
+Without a toolset, a hermetic fsc build is "packages plus one SDK": `fsc.dll` from
 `$(DotnetRoot)/sdk/<v>/FSharp/`, declared as the `dotnet-sdk <v>` prerequisite and pinned by
 `global.json` with `rollForward: disable`; everything it reads (references, `FSharp.Core`, the
 netstandard facade) from the package folder. A clean machine needs exactly: the checkout, the
@@ -204,8 +213,6 @@ compilation.
   project-owned `DOTNET_ROOT`, checked against Microsoft's release hashes, would turn the
   `dotnet-sdk` prerequisite into a restorable dependency. The `Prerequisite` record is shaped so
   that it can later carry a hash and become a restore request.
-- **An F# compiler toolset** ([../roadmap.md](https://github.com/OlegZee/Xake/blob/dev/docs/roadmap.md)): a small host over
-  `FSharp.Compiler.Service` would remove the fsc prerequisite altogether.
 - **Imports of `netN.0` projects** name `$(DotnetRoot)/packs/...` (references and the pack's
   analyzers), which the SDK prerequisite does not cover, so under `HERMETIC=on` such an import
   is refused (message 9). Candidate fix: import with `-p:NetCoreTargetingPackRoot=<empty dir>`

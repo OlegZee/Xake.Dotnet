@@ -967,8 +967,10 @@ in 0.1). An F# entry:
 - `Analyzers` is always written, empty, exactly as for a C# entry without analyzers; an F#
   entry that lists one is refused when read.
 - `FSharp.Core` is an ordinary reference, hashed like any other.
-- The compiler is the SDK's own `fsc.dll`: no package carries a current F# compiler, so the only
-  way to fix it is to fix the SDK. Pin it (`global.json` with `rollForward: disable`): the lock
+- The compiler is the package `Xake.FSharp.Compiler`'s with `toolset` or `FSC_TOOLSET` (since 5.1):
+  `$(NuGetPackageRoot)/xake.fsharp.compiler/<v>/tools/fsharp/fsc.dll`, with its hash, restored like
+  any package, no prerequisite ([../tasks.md](../tasks.md#fsc)). Otherwise it is the SDK's own
+  `fsc.dll`, as above. Pin the SDK (`global.json` with `rollForward: disable`): the lock
   then records the SDK as a prerequisite ([below](#prerequisites)), checked before every
   replay. Without the pin the recording warns, and a lock fails, naming the SDK, on every
   machine that does not have that SDK. Its `Sha256` is empty: the SDK version is its identity
@@ -1024,8 +1026,12 @@ turns the SDK's copy off by setting `EnableNETAnalyzers=false` in its props: a p
 analyzers bring the prerequisite back. The toolset package of a Roslyn version is not the
 SDK's own build of it (SDK 10.0.402 bundles `5.9.0-1.26505.111`, the package 5.9.0 is
 `5.9.0-1.26357.3`), so moving a project onto the packages is a compiler change: compare the
-output once. F# has no compiler package: an F# entry keeps the prerequisite (fsc is under
-`sdk/<v>/FSharp/`), and a lock mixing C# and F# keeps it for the F# entries.
+output once.
+
+An F# project does it with `<PackageReference Include="Xake.FSharp.Compiler" Version="<v>"
+PrivateAssets="all" />`: the package's targets point msbuild at its `fsc.dll`, and the import records
+that file with its hash, and the package in the graph. Without it an F# entry keeps the prerequisite
+(fsc is under `sdk/<v>/FSharp/`), and a lock mixing C# and F# keeps it for those entries.
 
 For the other entries, **written at record time**, when the entry depends on the SDK:
 `Lock.record`, the first `Lock.build` / `csc { lock }` / `fsc { lock }` (the recording branch of
@@ -1040,8 +1046,8 @@ for a composed entry, the compiler and the analyzers for an imported one. Then:
   `'<name>': depends on the .NET SDK <v> but global.json does not pin it exactly; the lock will
   only build where that SDK is installed`.
 
-A composed csc with the toolset compiler (`toolset`, `CSC_TOOLSET`) names nothing under `sdk/`,
-so it has none. The same derivation runs on the resolved side of `buildWith` and `verify`, so a
+A composed csc or fsc with the toolset compiler (`toolset`, `CSC_TOOLSET`, `FSC_TOOLSET`) names
+nothing under `sdk/`, so it has none. The same derivation runs on the resolved side of `buildWith` and `verify`, so a
 pin loosened (or tightened) after recording is a difference:
 `- Prerequisite dotnet-sdk 10.0.401 ($(ProjectRoot)/global.json)`.
 
@@ -1287,7 +1293,8 @@ framework**. A csproj and an fsproj are imported the same way and may share a lo
 answers with `CscCommandLineArgs` for C# and `FscCommandLineArgs` for F# (the F# targets' `Fsc`
 task honours the same two properties); the import asks for both and parses whichever came back
 with `CscArgs`/`Csc.ofArgs` or `FscArgs`/`Fsc.ofArgs`. The F# compiler is msbuild's
-`DotnetFscCompilerPath`, the SDK's `fsc.dll`. Imported and compiled from the lock, a C# library
+`DotnetFscCompilerPath`: the SDK's `fsc.dll`, or the one of a compiler package the project
+references. Imported and compiled from the lock, a C# library
 and an F# application referencing it come out byte-identical to `dotnet build` into the same
 intermediate directory (`FsprojImportTests.fs`). `ImportOptions`:
 
@@ -2001,7 +2008,7 @@ What `Locks.generate lockOf outOf config descriptionPath` does for the descripti
 - **Written only on change**: the text is compared with the file on disk (CRLF read as LF);
   regenerating with nothing changed writes nothing and leaves the timestamp alone.
 - **Prerequisites**: as `Lock.record`: under an exact `global.json` pin the entry records
-  `dotnet-sdk <v>` for an SDK compiler (fsc), without one the generation warns
+  `dotnet-sdk <v>` for an SDK compiler (fsc without `FSC_TOOLSET`), without one the generation warns
   ([Prerequisites](#prerequisites)); see [hermetic-mode.md](hermetic-mode.md#generated-locks-under-the-mode).
 - **No format change**: the locks use existing slots only, and the 0.2 reader (`Lock.parse`)
   reads them and `Lock.format` writes them back byte-identically.
