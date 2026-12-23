@@ -29,7 +29,5 @@ One line per item. Status as of 2026-12-20.
 
 ## Later
 
-- The fsc self-build (`build.fsc.fsx`) on `FSC_TOOLSET` once an Xake.Dotnet with it is published
-  (its locks then stop naming SDK 10.0.403).
 - `Project.import` already records a package compiler when a project sets `DotnetFscCompilerPath`
   from the package's `build/` targets; not covered by a test here.

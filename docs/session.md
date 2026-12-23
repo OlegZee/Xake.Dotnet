@@ -23,9 +23,8 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 - `Xake.Dotnet` 5.1.0 (2026-12-23, `feature/release-5.1.0`): the F# compiler from a package,
   `docs/features/fsc-toolset/` (PR #26). `Xake.FSharp.Compiler` is published on its own from
-  https://github.com/OlegZee/xake-fsharp-compiler-pack. The owner tags `v5.1.0` on the squash commit
-  of the release PR; `master` follows by `--ff-only`. After the publish, `build.fsc.fsx` can move to
-  `Xake.Dotnet 5.1.0` with `FSC_TOOLSET`, and its locks stop naming SDK 10.0.403.
+  https://github.com/OlegZee/xake-fsharp-compiler-pack. Published through
+  Trusted Publishing (PR #28); the tag `v5.1.0` was moved to that commit before anything was on nuget.org.
 - `Xake.Dotnet` 5.0.0 (2026-11-21, `feature/scripts-xake5`, `docs/features/scripts-xake5/`): the
   port to Xake 5 (`docs/features/xake5/`, PR #24, published as `5.0.0-preview.1` on
   `[5.0.0-preview.2, 6.0)`), the floor raised to the released engine, `XakeVersion`
@@ -65,15 +64,13 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
   checkout switched back to a branch on Xake 4 recreates them (Xake 4 cannot read 0.7; a full
   rebuild, no failure).
 - `build.fsx` bootstraps on `Xake 5.0.0`; `build.fsc.fsx` on `Xake 5.0.0` + `Xake.Dotnet
-  5.0.0`.
+  5.1.0`.
   `testjobs.fsx` has no `#r` of its own (loaded by both). The samples pin `Xake 5.0.0`.
 - `bump-base` still does not re-resolve Xake in the locks (checked again on the
   `Xake.Dotnet 5.0.0-preview.1` bootstrap, 2026-11-21, floor 5.0.0): it moves the floor and the
   description (keeping the BOM), then run `update-locks -d LOCK_REFRESH=Xake -d NUGET_FETCH=on`.
   The `LOCK_REFRESH` environment variable it sets does not reach the lock rule, which reads the
   build variable (`Var.read`); not fixed here (out of scope of the release).
-  On a machine without SDK 10.0.403 a lock records its own SDK's compiler: put the `Compiler`
-  lines back and recompute `xake.fingerprints` (`docs/fingerprints.md`).
 - `src/hermetic` cannot be a project reference of `src/dotnet` (it references `src/dotnet`): the
   `IncludeHermeticOutput` target of `src/dotnet/Xake.Dotnet.fsproj` builds it with an explicit
   `MSBuild` call while packing and adds its dll and xml to `lib/<tfm>/`.
@@ -86,7 +83,9 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 - The test projects share `src/dotnet`: `test-restore` restores them one after another, then
   `test-build::<project>` builds with `--no-restore` (two restores at once raced on
   `src/dotnet/obj/project.assets.json`, seen in CI's `xake-latest`).
-- The locks name the SDK compiler by version: SDK 10.0.403, pinned in `build.yml`'s `build-fsc`.
+- The self-build's locks name the compiler package `Xake.FSharp.Compiler` 10.0.403 (`FSC_TOOLSET` in
+  `build.fsc.fsx`), not an SDK: any SDK runs the script, given a .NET 10 runtime, 10.0.14 or newer,
+  for fsc itself.
 - The hermetic tests that describe "the repository's own projects" (`DescriptionImportTests`,
   `DescribedTests`, `LocksTests`, `BuildFromLockTests`) use `src/dotnet` and `src/hermetic`
   with the engine as the package `Xake`; they need nuget.org (the `Xake` package) to restore.

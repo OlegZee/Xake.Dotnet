@@ -7,7 +7,8 @@ covers what differs here.
 ## Requirements
 
 - .NET SDK 8.0 or newer. `global.json` pins `8.0.0` with `rollForward: latestMajor`.
-- For `build.fsc.fsx` and its CI job: SDK **10.0.403** exactly (the locks name its compiler).
+- For `build.fsc.fsx`: the .NET 10 runtime, 10.0.14 or newer. Its compiler is the package
+  `Xake.FSharp.Compiler`, so the SDK version does not matter.
 
 ## Branch workflow
 
@@ -67,8 +68,10 @@ description and lock). `build` compiles from them, `check` fails on a stale fing
 - After a project-file change (a source file added, a package or the range moved): `import`
   **and** `update-locks`, then commit descriptions, locks and fingerprints, or CI's `build-fsc`
   fails.
-- The locks name the SDK compiler by the SDK version: another SDK needs `update-locks` and the
-  matching pin in `build.yml`.
+- The compiler is a package, `Xake.FSharp.Compiler` at the version `FSC_TOOLSET` has in the script;
+  the locks name it with its hash. Another compiler: change the variable, `update-locks`, commit
+  the locks and fingerprints. The versions are published by
+  https://github.com/OlegZee/xake-fsharp-compiler-pack.
 - The script bootstraps on published packages (its first lines), separate from what it builds.
 
 ## Release

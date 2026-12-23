@@ -38,7 +38,7 @@ dotnet fsi build.fsx -- -- test::hermetic/lock
 dotnet fsi build.fsx -- -- test -d FILTER=TestName
 dotnet test src/dotnet.tests --filter "Name~\"some pattern\""
 
-# The fsc self-build from the committed descriptions and locks (SDK 10.0.403)
+# The fsc self-build from the committed descriptions and locks (compiler: package Xake.FSharp.Compiler)
 dotnet fsi build.fsc.fsx -- -- build check -d NUGET_FETCH=on
 ```
 

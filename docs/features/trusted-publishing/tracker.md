@@ -5,6 +5,6 @@
 
 ## Open
 
-- [ ] Owner: environment `nuget` on GitHub, policy on nuget.org
-- [ ] First release through it (the login cannot be tried without a push)
+- [x] Owner: environment `nuget` on GitHub, policy on nuget.org
+- [x] First release through it: 5.1.0 (2026-12-23)
 - [ ] After that: delete the secret `NUGET_API_KEY` and the key on nuget.org
