@@ -48,6 +48,32 @@ type ``Fsc toolset compiler``() =
                 File.Copy (file, target, true)
         norm (Path.GetFullPath fsharp)
 
+    // The published package from nuget.org, end to end: the lock-independent part of what a user
+    // gets. Linux and macOS run its tools/fsharp/ (linux-x64), Windows its own tools/fsharp-<rid>/.
+    [<Test; Category("Integration")>]
+    member x.``the published Xake_FSharp_Compiler compiles on this platform``() =
+        try File.Delete "published/hello.dll" with _ -> ()
+        do xake {x.TestOptions with FileLog = "fsctoolset-published.log"; FileLogLevel = Verbosity.Diag; ThrowOnError = true
+                                    ScriptVars = [ "FSC_TOOLSET", "10.0.403" ]} {
+            want (["published/hello.dll"])
+            rules [
+                "published/hello.dll" ..> recipe {
+                    do! need ["published.fs"]
+                    do! fsc { targetfwk "netstandard2.0"; src !!"published.fs" }
+                }
+                "published.fs" ..> writeText "module Hello\nlet hello = sprintf \"%A\" [ 1; 2 ]\n"
+            ]
+        }
+        Assert.That(File.Exists "published/hello.dll", Is.True, "fsc did not produce published/hello.dll")
+        let log = norm (File.ReadAllText "fsctoolset-published.log")
+        let rid = CompilerRunner.Variant.rid (CompilerRunner.ReadyToRun.host ())
+        if rid.StartsWith "win-" then
+            Assert.That(log, Does.Contain (sprintf "running tools/fsharp-%s/fsc.dll" rid), "Windows runs its own compiler")
+        else
+            Assert.That(log, Does.Contain "/xake.fsharp.compiler/10.0.403", "the compiler is the package's")
+            Assert.That(log, Does.Not.Contain "this platform's variant")
+            if rid <> "linux-x64" then Assert.That(log, Does.Contain "running it with DOTNET_ReadyToRun=0")
+
     [<Test>]
     member __.``parseToolset takes a version or an id and a version``() =
         Assert.That(Fsc.parseToolset "10.0.404", Is.EqualTo ((Fsc.toolsetPackageId, Fsc.LatestRevision "10.0.404")))

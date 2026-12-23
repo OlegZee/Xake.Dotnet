@@ -29,8 +29,6 @@ One line per item. Status as of 2026-12-20.
 
 ## Later
 
-- Run the Windows variant selection through Xake on a real Windows machine (x64, arm64): unit tests only so far.
-- Release of Xake.Dotnet with this feature (the "Unreleased" notes).
 - The fsc self-build (`build.fsc.fsx`) on `FSC_TOOLSET` once an Xake.Dotnet with it is published
   (its locks then stop naming SDK 10.0.403).
 - `Project.import` already records a package compiler when a project sets `DotnetFscCompilerPath`

@@ -9,7 +9,7 @@ utility that uses the full power of F#.
 or `fsc` adds one line; it brings the engine (`Xake [5.0.0, 6.0)`) too:
 
 ```fsharp
-#r "nuget: Xake.Dotnet, 5.0.0"
+#r "nuget: Xake.Dotnet, 5.1.0"
 
 open Xake
 open Xake.Dotnet
