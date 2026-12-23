@@ -37,9 +37,8 @@ jobs:
   # The declarative self-build (build.fsc.fsx): both libraries compiled by fsc from the committed
   # descriptions and locks, no msbuild for them; the engine from the package `Xake` the locks
   # name. Fails on a stale fingerprint (`check`). The script itself bootstraps from published
-  # packages (its first lines). The locks name the SDK compiler by the SDK version (prerequisite
-  # `dotnet-sdk` 10.0.403): they hold for SDK 10.0.403 on any OS. Re-run `update-locks` when the
-  # SDK changes, and move this pin with it.
+  # packages (its first lines). The locks name the compiler package `Xake.FSharp.Compiler`
+  # (`FSC_TOOLSET` in the script), so any SDK does; fsc runs on its .NET 10 runtime.
   build-fsc:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -48,9 +47,11 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: '10.0.403'
+        dotnet-version: '10.0.x'
     - name: Build from the committed locks
       run: dotnet fsi build.fsc.fsx -- -- build check -d NUGET_FETCH=on
+    - name: Hashes of the built assemblies
+      run: cd out/Release && sha256sum */Xake*.dll
     - name: Upload build log
       uses: actions/upload-artifact@v7
       if: always()

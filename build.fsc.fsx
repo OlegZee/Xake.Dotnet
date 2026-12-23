@@ -3,7 +3,7 @@
 // `build` compiles from them with fsc, no msbuild; `check` fails where `build` only warns (xake.fingerprints).
 // Bootstrap: the published packages (the exact published version, bumped only after a release lands on nuget.org).
 #r "nuget: Xake, 5.0.0"
-#r "nuget: Xake.Dotnet, 5.0.0"   // both assemblies: Xake.Dotnet and Xake.Hermetic.Dotnet
+#r "nuget: Xake.Dotnet, 5.1.0"   // both assemblies: Xake.Dotnet and Xake.Hermetic.Dotnet
 #load "testjobs.fsx"   // the test jobs, shared with build.fsx
 
 open Xake
@@ -75,6 +75,7 @@ do xake { ExecOptions.Default with DbFileName = ".xake.fsc" } {
     filelog "build.log" Verbosity.Chatty
     varschema vars
     var "NUGET_PACKAGES" ".packages"   // a default: -d NUGET_PACKAGES=<dir> (from Xake 4.0 also $XAKE__NUGET_PACKAGES) overrides it
+    var "FSC_TOOLSET" "10.0.403"       // the compiler: package Xake.FSharp.Compiler, whatever .NET SDK the machine has
 
     // as build.fsx: the jobs of testjobs.fsx in parallel, the test projects built once by
     // msbuild (`dotnet build`); no --blame-hang here
