@@ -1,7 +1,7 @@
 # Publishes the one package of this repository, Xake.Dotnet (Xake.Dotnet.dll and
 # Xake.Hermetic.Dotnet.dll), to nuget.org on a tag `v<X.Y.Z>` (docs/devprocess.md). Inert until a
-# tag is pushed and the repository secret NUGET_API_KEY (a nuget.org key scoped to Xake.Dotnet)
-# exists.
+# tag is pushed. No API key is stored: nuget.org's Trusted Publishing policy names this repository,
+# this file and the environment `nuget`, and gives the `publish` job a one-hour key.
 # For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-net
 
 name: Publish package
@@ -11,11 +11,16 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: read
+
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
     # a hang fails here instead of at the 6-hour limit (see build.yml)
     timeout-minutes: 40
+    outputs:
+      version: ${{ steps.release.outputs.version }}
 
     steps:
     - uses: actions/checkout@v7
@@ -42,13 +47,12 @@ jobs:
         export VERSION=${{ steps.release.outputs.version }}
         dotnet fsi build.fsx -- -- build test pack
 
-    - name: Publish
-      run: >
-        dotnet nuget push
-        out/pkg/Xake.Dotnet.${{ steps.release.outputs.version }}.nupkg
-        --api-key ${{ secrets.NUGET_API_KEY }}
-        --source https://api.nuget.org/v3/index.json
-        --skip-duplicate
+    - name: Upload the package
+      uses: actions/upload-artifact@v7
+      with:
+        name: package
+        path: out/pkg/Xake.Dotnet.${{ steps.release.outputs.version }}.nupkg
+        if-no-files-found: error
 
     - name: Upload build log
       uses: actions/upload-artifact@v7
@@ -57,3 +61,33 @@ jobs:
         name: build-log-${{ github.run_number }}
         path: build.log
         retention-days: 5
+
+  # Separate from `build`, so that only this job can ask for a key, and a failed push is re-run
+  # (`gh run rerun <id> --failed`) without the tests.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: nuget
+    permissions:
+      id-token: write   # the OIDC token nuget.org exchanges for the key
+
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: package
+        path: pkg
+    - name: NuGet login (OIDC)
+      id: login
+      uses: NuGet/login@v1
+      with:
+        user: olegz   # the nuget.org profile that owns the policy
+    - name: Publish
+      env:
+        NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+      run: >
+        dotnet nuget push
+        pkg/Xake.Dotnet.${{ needs.build.outputs.version }}.nupkg
+        --api-key "$NUGET_API_KEY"
+        --source https://api.nuget.org/v3/index.json
+        --skip-duplicate

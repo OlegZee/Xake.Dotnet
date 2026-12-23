@@ -73,9 +73,20 @@ description and lock). `build` compiles from them, `check` fails on a stale fing
 
 ## Release
 
-`publish.yml` runs on a tag `v*`: version = tag minus `v`, `build test pack`, then `dotnet nuget
-push` of the one package with the `NUGET_API_KEY` secret and `--skip-duplicate`. A broken
-release is replaced by the next patch, never re-published.
+`publish.yml` runs on a tag `v*`: version = tag minus `v`, `build test pack`, then, in a job of its
+own, `dotnet nuget push` of the one package with `--skip-duplicate`. A broken release is replaced
+by the next patch, never re-published. A failed push alone is repeated with
+`gh run rerun <run id> --failed`.
+
+The push uses nuget.org's [Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing):
+no API key is stored. Set up once:
+
+- GitHub, Settings -> Environments: `nuget` (a restriction on deployment tags must allow `v*`);
+- nuget.org, Trusted Publishing: a policy of the owner `olegz` with Repository Owner `OlegZee`,
+  Repository `Xake.Dotnet`, Workflow File `publish.yml`, Environment `nuget`, the right to push new
+  package versions, glob `Xake.Dotnet`.
+
+Renaming the repository, the workflow file or the environment needs the policy changed too.
 
 ```bash
 git checkout master && git pull && git merge --ff-only dev
