@@ -1,7 +1,7 @@
 # Reproducible .NET builds with Xake.Hermetic.Dotnet
 
-Draft of the user guide. Status: package version 0.3.0, a preview; the API may change while the
-package is 0.x.
+The user guide of the hermetic part of `Xake.Dotnet`. Its API may still change: an incompatible
+change is a minor version with a line in the [release notes](release-notes.md).
 
 `Xake.Hermetic.Dotnet` adds a **lock** to Xake's `csc` and `fsc` tasks. A lock is a JSON file,
 kept in git, that records exactly what the C# or F# compiler is handed and the SHA-256 of every file it reads from
@@ -11,8 +11,10 @@ restore missing packages, compare two binaries, pack a deterministic
 nupkg and run a signing step.
 
 What it does not do: it does not replace msbuild's evaluation (importing a project still runs
-msbuild once), it does not work offline by default, and it cannot restore an F# compiler: fsc
-ships only inside the SDK, so an F# lock is as reproducible as the SDK pin in `global.json`.
+msbuild once), it does not work offline by default, and it cannot restore a .NET SDK: a lock
+that takes its compiler from the SDK is as reproducible as the SDK pin in `global.json`. Both
+compilers can come from a NuGet package instead (`toolset`; for F# since 5.1), and the lock then
+restores them like any other package.
 The design and its limits are in [hermetic-architecture.md](hermetic-architecture.md).
 
 Snippets marked **(untested)** were written against the source but not run for this guide. The
@@ -43,8 +45,9 @@ Two things change when you open `Xake.Hermetic.Dotnet`:
 - `sign` becomes the signing rule builder. FSharp.Core's numeric `sign` is still available as
   `Operators.sign`.
 
-Requirements: the .NET SDK (8.0 or later), and for byte-identical results a `global.json` that
-pins the SDK exactly (`"rollForward": "disable"`).
+Requirements: the .NET SDK (8.0 or later), and for byte-identical results compilers from packages
+(`CSC_TOOLSET`, `FSC_TOOLSET`; section 2) or a `global.json` that pins the SDK exactly
+(`"rollForward": "disable"`).
 
 ## 2. Your first lock
 
@@ -94,9 +97,9 @@ sit on the real command line.
 Notes:
 
 - `lock` must be the last operation. An operation after it does not compile.
-- `targetfwk` (or the script variable `NETFX-TARGET`) is required. The composed `csc` task
-  targets .NET Framework monikers (`net-4.6.2`, `net472`, ...) and `netstandard2.0`/`2.1`; see
-  [tasks.md](tasks.md#csc).
+- `targetfwk` is optional: without it the block takes the script variable `NETFX-TARGET`, else the
+  SDK's own .NET. The composed `csc` task targets .NET (`net8.0`, ...), .NET Framework
+  (`net-4.6.2`, `net472`, ...) and `netstandard2.0`/`2.1`; see [tasks.md](tasks.md#csc).
 - The compiler is the block's `toolset "<version>"`, else the script variable `CSC_TOOLSET`
   (same meaning: a `Microsoft.Net.Compilers.Toolset` version), else the SDK's `csc.dll`; `cscpath`
   overrides all three. The SDK is the one a `global.json` in (or above) the project root selects,
@@ -154,7 +157,9 @@ it needs an explicit `out`.[^out] `Lock.build` compares the compilation with the
 }
 ```
 
-The F# entry in the lock has the C# entry's shape, with fsc's own options and `"Tool": "fsc"`:
+The compiler is the block's `toolset "<version>"`, else the script variable `FSC_TOOLSET`, else the
+SDK's `fsc.dll`. The F# entry in the lock has the C# entry's shape, with fsc's own options and
+`"Tool": "fsc"`; here with the SDK's compiler:
 
 ```json
 "Compilation": {
@@ -169,9 +174,27 @@ The F# entry in the lock has the C# entry's shape, with fsc's own options and `"
 }
 ```
 
-The compiler is the SDK's `fsc.dll`; there is no `toolset` for fsc, because no package carries a
-current F# compiler. Pin the SDK exactly (`global.json` with `"rollForward": "disable"`): the
-lock then records the SDK as a **prerequisite**, under `Dependencies`:
+**The compiler from a package** (since 5.1). `toolset "10.0.403"` in the block, or `FSC_TOOLSET` for
+the whole script, takes fsc from the package `Xake.FSharp.Compiler`:
+
+```fsharp
+var "FSC_TOOLSET" "10.0.403"
+```
+
+The package is the `FSharp/` folder of an official .NET SDK, unchanged, and its version is the SDK
+version ([published versions](https://www.nuget.org/packages/Xake.FSharp.Compiler)). The lock names
+the compiler in the package folder, with its hash:
+
+```json
+"Compiler": { "Tool": "fsc", "Path": "$(NuGetPackageRoot)/xake.fsharp.compiler/10.0.403/tools/fsharp/fsc.dll", "Sha256": "b5c9...", "Version": "15.2.403-servicing.26523.112" }
+```
+
+A machine that does not have the package restores it, on any OS. The build needs neither the SDK of
+that version nor a pin in `global.json`, only the .NET runtime fsc runs on (10.0.14 or a later
+10.0 patch for this package). Versions, revisions and platforms: [tasks.md](tasks.md#fsc).
+
+**The compiler from the SDK.** Pin the SDK exactly (`global.json` with `"rollForward": "disable"`):
+the lock then records the SDK as a **prerequisite**, under `Dependencies`:
 
 ```json
 "Prerequisites": [
@@ -186,9 +209,12 @@ install when it is not. Without the exact pin there is no prerequisite, the reco
 [WARN] 'lib': depends on the .NET SDK 10.0.401 but global.json does not pin it exactly; the lock will only build where that SDK is installed
 ```
 
-and the lock fails on every machine that does not have the SDK it names. Without a `ref` to an
-`FSharp.Core.dll`, the block references the SDK's own for .NET and the `FSharp.Core` package for
-netstandard and .NET Framework; either way the file is hashed like any other reference.
+and the lock fails on every machine that does not have the SDK it names.
+
+Without a `ref` to an `FSharp.Core.dll`, the block references the `FSharp.Core` package
+(`FSHARP_CORE_VERSION`, default 8.0.100). The exception is a .NET target with the SDK's compiler and
+no `FSHARP_CORE_VERSION`: it takes the SDK's own. Either way the file is hashed like any other
+reference.
 
 ## 3. The second run, and a drift
 
@@ -347,8 +373,9 @@ warns:
 [WARN] 'Hello': depends on the .NET SDK 10.0.401 but global.json does not pin it exactly; the lock will only build where that SDK is installed
 ```
 
-A project that takes its compiler from the `Microsoft.Net.Compilers.Toolset` package needs no
-SDK prerequisite; unpinned, it gets the older warning `the SDK is not pinned (...) -- the lock's
+A project that takes its compiler from a package (`Microsoft.Net.Compilers.Toolset` for C#,
+`Xake.FSharp.Compiler` for F#, as a `PackageReference`) needs no SDK prerequisite for it. The import
+takes the compiler from the project; `CSC_TOOLSET` and `FSC_TOOLSET` do not apply to it. Unpinned, it gets the older warning `the SDK is not pinned (...) -- the lock's
 compiler (...) will drift with every SDK the machine picks`.
 
 Several variants of the same projects (brands, editions) are several locks: one import target
@@ -483,11 +510,11 @@ compiler), not the whole restore graph. Details: [hermetic/restore.md](hermetic/
 
 A lock is already exact: the build reads only what it names and fails on any difference. With
 `HERMETIC=on` it is also *complete*: it names nothing a clean machine cannot get from the
-checkout and the build's package folder, except an exactly pinned .NET SDK, which the lock
-declares as a prerequisite and checks first. Missing configuration fails when the compilation is
+checkout and the build's package folder, except an exactly pinned .NET SDK where a compiler still
+comes from it, which the lock declares as a prerequisite and checks first. Missing configuration fails when the compilation is
 resolved, naming the variable that fixes it.
 
-The minimal script for a C# library (the values are examples; `NETCORE_REF_VERSION` is the
+The minimal script for a C# and an F# library (the values are examples; `NETCORE_REF_VERSION` is the
 `Microsoft.NETCore.App.Ref` version for the `netN.0` you target):
 
 ```fsharp
@@ -495,16 +522,22 @@ do xakeScript {
     var "HERMETIC" "on"                       // the gate (or -d HERMETIC=on)
     var "NUGET_PACKAGES" ".nuget/packages"    // the build's own package folder (unset: .packages)
     var "CSC_TOOLSET" "4.12.0"                // csc from Microsoft.Net.Compilers.Toolset
+    var "FSC_TOOLSET" "10.0.403"              // fsc from Xake.FSharp.Compiler
     var "NETCORE_REF_VERSION" "8.0.0"         // net8.0 references from the NuGet package
     "out/app.dll" ..> csc {
         targetfwk "net8.0"
         src !!"src/*.cs"
         lock "locks/app.json"
     }
+    "out/lib.dll" ..> fsc {
+        targetfwk "net8.0"
+        src !!"src/*.fs"
+        lock "locks/lib.json"
+    }
 }
 ```
 
-The recorded `locks/app.json` names `$(ProjectRoot)` and `$(NuGetPackageRoot)` only. Commit it
+The recorded locks name `$(ProjectRoot)` and `$(NuGetPackageRoot)` only. Commit them
 with `.nuget/` ignored; on a clean machine the build restores the folder and compiles.
 
 What changes under the mode:
@@ -513,11 +546,12 @@ What changes under the mode:
 |---|---|
 | `CSC_TOOLSET` | `the compiler <path> comes from the .NET SDK; set CSC_TOOLSET ...` |
 | `NETCORE_REF_VERSION` for a `netN.0` | `the reference assemblies for net8.0 come from <path> under the .NET SDK; add a 8.0 version to NETCORE_REF_VERSION ...` |
-| an exact SDK pin, for `fsc {}` and `Project.import` | `... pin it in global.json: { "sdk": { "version": "<v>", "rollForward": "disable" } }` |
+| `FSC_TOOLSET`, or an exact SDK pin, for `fsc {}` | `fsc from the .NET SDK makes the SDK a prerequisite, which must be pinned exactly ...; pin it in global.json: ..., or set FSC_TOOLSET ...` |
+| an exact SDK pin, for `Project.import` | `... pin it in global.json: { "sdk": { "version": "<v>", "rollForward": "disable" } }` |
 | a lock recorded without the mode that names the SDK | `the lock '<lock>' names <path>, outside $(ProjectRoot) and $(NuGetPackageRoot) and not covered by a prerequisite; re-record it with HERMETIC=on` |
 
-F# (`fsc {}`) has no compiler package: pin the SDK exactly in `global.json` and set
-`FSHARP_CORE_VERSION` for a `netN.0` target; the lock records `{ "Kind": "dotnet-sdk",
+F# (`fsc {}`) can also stay on the SDK's compiler: leave `FSC_TOOLSET` out, pin the SDK exactly in
+`global.json` and set `FSHARP_CORE_VERSION` for a `netN.0` target; the lock records `{ "Kind": "dotnet-sdk",
 "Version": "<v>", ... }` and a machine without that SDK fails first, with the `dotnet-install`
 command. Put `HERMETIC=on` and `CI` together on the build server; `CI` counts only as a build
 variable (`-d CI=on`, or `var "CI" [Env "CI"]` to take the runner's). Details:
@@ -676,7 +710,7 @@ explain why. `<name>` is the assembly name.
 | `'<name>': the compiler <path> is not available and restoring <id> <version> did not provide it` | a compiler package (`toolset "<version>"`) could not be restored | check the feed and credentials; delete a partial package folder |
 | `'<name>': the compiler <path> named by the lock is not installed` | a path under the SDK root, but not under `sdk/` | re-import on this machine |
 | `'<name>': the compiler <path> named by the lock does not exist` | anywhere else | re-import or re-record |
-| `'<name>': the compiler <path> does not exist` | from `Csc.run` directly (no lock involved) | check `cscpath`, `toolset`/`CSC_TOOLSET` or the SDK (`global.json`) |
+| `'<name>': the compiler <path> does not exist` | from `Csc.run` directly (no lock involved) | check `cscpath`, `toolset`/`CSC_TOOLSET` or the SDK (`global.json`); for `Fsc.run`, `toolset`/`FSC_TOOLSET` or the SDK |
 
 ### A hash mismatch
 
@@ -693,17 +727,14 @@ explain why. `<name>` is the assembly name.
 | the compiler | a different SDK or toolset build under the same path |
 | a file your own script builds | a locally built reference was recorded with its hash; prefer the imported-lock pattern (section 6), or keep such references out of a `csc { lock }` block |
 
-### `targetfwk` required
+### No target framework
 
 ```
-'<name>': csc needs a target framework: set targetfwk in the csc block or the NETFX-TARGET script variable (e.g. targetfwk "netstandard2.0")
+'<name>': csc needs a target framework: set targetfwk in the csc block or the NETFX-TARGET script variable (e.g. targetfwk "netstandard2.0"); the SDK's own framework could not be determined
 ```
 
 Add `targetfwk` to the block, or set `NETFX-TARGET` for the whole script
-(`-d NETFX-TARGET:net-4.6.2`). The composed `csc` task accepts .NET Framework monikers and
-`netstandard2.0`/`netstandard2.1`; `targetfwk "net8.0"` fails with
-`'net8.0' is not a known .NET Framework profile`. For a modern target framework, import the
-project instead (section 5).
+(`-d NETFX-TARGET:net-4.6.2`). `fsc` reports the same.
 
 ### Other messages
 

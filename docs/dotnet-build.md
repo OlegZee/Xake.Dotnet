@@ -57,7 +57,8 @@ This is the modern path and the reason a full-framework binary can be produced o
 Linux with nothing installed but the .NET SDK. Neither a Framework installation nor the
 Windows registry is consulted.
 
-- **Compilers** come from the installed SDK:
+- **Compilers** come from the installed SDK, unless `toolset` (`CSC_TOOLSET`, `FSC_TOOLSET`) names a
+  compiler package:
   - `csc` — `<sdk>/Roslyn/bincore/csc` (a native apphost, launched directly).
   - `fsc` — `<sdk>/FSharp/fsc.dll`, a managed dll. The `fsc` task records it
     (`DotNetFwk.fscCompiler`) and starts it as `dotnet fsc.dll`. `FrameworkInfo.FscTool` still
@@ -243,7 +244,9 @@ Failure to resolve is fatal: `locateFramework` raises with the accumulated error
 ```
 
 `csc` also takes `cscpath` to bypass discovery of the C# compiler entirely (`fsc` has no
-equivalent: its compiler is the SDK's `<sdk>/FSharp/fsc.dll`, `DotNetFwk.fscCompiler`). `fsc`
+equivalent). Both take `toolset` (or `CSC_TOOLSET`, `FSC_TOOLSET`): the compiler from a NuGet package
+instead of the SDK's, `<sdk>/Roslyn/bincore/csc.dll` or `<sdk>/FSharp/fsc.dll`; see
+[tasks.md](tasks.md). `fsc`
 takes `fscver` (or `FSCVER`) to pin the F# compiler version, which only the Windows registry
 lookup reads (untested); the SDK path ignores it.
 
@@ -260,13 +263,14 @@ SDK 10.0.x), and fail asking for one only when that cannot be determined.
 |---|---|
 | `NETFX-TARGET` | Default `targetfwk` for every compiler task that does not set its own. |
 | `NETFX` | Framework whose **tools** are used, overriding whatever is being targeted. Also the only framework selector the `msbuild` task reads. |
+| `CSC_TOOLSET` / `FSC_TOOLSET` | The compiler package `csc` / `fsc` takes its compiler from when the block has no `toolset`: a version of `Microsoft.Net.Compilers.Toolset` / `Xake.FSharp.Compiler` (fsc also takes `<id>/<version>`). Unset: the SDK's compiler. |
 | `FSCVER` | F# compiler version `fsc` asks for, when not set per task via `fscver`; read only by the Windows registry provider. |
-| `FSHARP_CORE_VERSION` | Version of the `FSharp.Core` package `fsc` references when no `ref` names an `FSharp.Core.dll`: for netstandard and .NET Framework always (default 8.0.100); for a .NET (`netN.0`) target only when set, then its `lib/netstandard2.1` build instead of the SDK's own `FSharp.Core.dll`. |
+| `FSHARP_CORE_VERSION` | Version of the `FSharp.Core` package `fsc` references when no `ref` names an `FSharp.Core.dll`: for netstandard and .NET Framework always (default 8.0.100); for a .NET (`netN.0`) target only when set or with a toolset, then its `lib/netstandard2.1` build instead of the SDK's own `FSharp.Core.dll`. |
 | `NETSTANDARD_LIBRARY_VERSION` | Version of the `NETStandard.Library` package netstandard2.0 compiles against (default 2.0.3). |
 | `NETSTANDARD_LIBRARY_REF_VERSION` | Version of the `NETStandard.Library.Ref` package netstandard2.1 compiles against (default 2.1.0). |
 | `NUGET_PACKAGES` | The build's package folder (relative to the project root, or absolute), overriding the environment variable; see [Where packages go](#where-packages-go). |
 | `NUGET_FETCH` | `off` stops Xake from downloading anything into the package folder; a missing package then fails the compile. Default `on`. |
-| `HERMETIC` | `on` checks that every composed compilation names only paths under the project root and the script variable `NUGET_PACKAGES`'s folder (plus fsc's compiler under an exactly pinned SDK); default `off`. See [Hermetic mode](#hermetic-mode). |
+| `HERMETIC` | `on` checks that every composed compilation names only paths under the project root and the script variable `NUGET_PACKAGES`'s folder (plus fsc's compiler under an exactly pinned SDK, when no toolset names one); default `off`. See [Hermetic mode](#hermetic-mode). |
 | `CSC_SERVER` / `XAKE_CSC_SERVER` | The csc compiler server: `CSC_SERVER` is `on`, `off` or keepalive seconds; when it is unset, `XAKE_CSC_SERVER` (`on` or `off`, default `on`); see [csc-server.md](csc-server.md). |
 | `CSC_JOBS` / `FSC_JOBS` | At most this many `csc` / `fsc` processes at once (`0` or unset: unlimited); not a dependency; a target's `throttle` takes its place; see [csc-server.md](csc-server.md#limiting-concurrent-compiles-csc_jobs-fsc_jobs). |
 | `NETCORE_REF_VERSION` | Pins of the `Microsoft.NETCore.App.Ref` targeting pack, one per major.minor (`6.0.36;7.0.20`): a pinned `netN.0` framework always takes the NuGet package at that version, never an installed pack; see [the SDK provider](#1-sdkimpl--net-sdk-compilers-over-nuget-reference-assemblies-default). |
@@ -383,22 +387,25 @@ SDK pin ([hermetic/lock.md](hermetic/lock.md#hermetic-mode)).
 | `netstandard2.0` / `netstandard2.1` references | `NETStandard.Library` / `NETStandard.Library.Ref` packages | nothing to do |
 | .NET Framework references | `Microsoft.NETFramework.ReferenceAssemblies.<moniker>` | nothing to do |
 | fsc .NET Framework `netstandard.dll` facade | `Microsoft.NET.Build.Extensions` 2.2.101 package | nothing to do |
-| fsc `netN.0` default `FSharp.Core` | `FSHARP_CORE_VERSION` set, or a `ref` to an `FSharp.Core.dll` | `... the default FSharp.Core <path> comes from the .NET SDK; set FSHARP_CORE_VERSION (...)` |
+| fsc `netN.0` default `FSharp.Core` | a toolset, or `FSHARP_CORE_VERSION` set, or a `ref` to an `FSharp.Core.dll` | `... the default FSharp.Core <path> comes from the .NET SDK; set FSHARP_CORE_VERSION (...)` |
 | fsc netstandard / .NET Framework `FSharp.Core` | `FSharp.Core` package | nothing to do |
 | anything else (a `ref`, `cscpath`, a source outside the checkout) | move it under the checkout or into a package | `... <path> is outside the project root '<root>' and the package folder '<folder>', and no prerequisite covers it` |
 
-A hermetic setup for a csc build on SDK 10.0.x, and the extra pin an fsc build needs:
+A hermetic setup for csc and fsc builds that target `net10.0` (`NETCORE_REF_VERSION` has an entry per
+targeted major.minor; fsc 10.0.403 needs a .NET 10 runtime):
 
 ```fsharp
 xakeScript {
     var "HERMETIC" "on"
     var "NUGET_PACKAGES" ".nuget/packages"   // optional: unset, it is .packages
     var "CSC_TOOLSET" "4.12.0"
+    var "FSC_TOOLSET" "10.0.403"
     var "NETCORE_REF_VERSION" "10.0.12"
-    var "FSHARP_CORE_VERSION" "8.0.100"   // fsc for net10.0
     ...
 }
 ```
+
+Without `FSC_TOOLSET` an fsc build needs `FSHARP_CORE_VERSION` for a .NET target and the exact SDK pin:
 
 ```json
 { "sdk": { "version": "10.0.401", "rollForward": "disable" } }
@@ -413,7 +420,7 @@ refusing to record or compile a lock that names other paths, and `Project.import
 |---|---|---|
 | `csc`, `fsc` → net5.0 and later (the default: the SDK's own) | yes, the SDK's targeting pack | yes, the SDK's targeting pack |
 | `csc` → net20…net48 | yes, SDK Roslyn + NuGet reference assemblies | yes, registry Framework first, SDK as fallback |
-| `fsc` → net4x | yes, SDK fsc + NuGet reference assemblies, FSharp.Core package and a netstandard facade (see below) | yes, as on Linux/macOS (the registry provider, when it knows the profile, takes the installed `fsc.exe`) |
+| `fsc` → net4x | yes, fsc of the SDK or a toolset + NuGet reference assemblies, FSharp.Core package and a netstandard facade (see below) | yes, as on Linux/macOS (the registry provider, when it knows the profile, takes the installed `fsc.exe`) |
 | `msbuild` | `dotnet msbuild` through a launcher script | registry `msbuild.exe`, else `dotnet msbuild` |
 | `resgen`, `.resx` embedded in `csc`/`fsc` | yes, `Resx.compile` | yes |
 | mono profiles 2.0/3.5/4.0/4.5 | yes, with mono + `pkg-config` | yes, with mono installed |

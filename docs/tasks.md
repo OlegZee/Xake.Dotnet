@@ -309,6 +309,10 @@ with `toolset`. Otherwise the replay restores it by id and version and checks `f
 not the nupkg (as for the csc toolset and reference packs). `toolset` replaces the compiler
 only: references and environment variables still come from the target framework.
 
+fsc runs on the .NET runtime of its SDK's major.minor, whatever SDK the build itself uses. The lowest
+patch is in the package's `tools/fsharp/fsc.runtimeconfig.json`: 10.0.403 needs the .NET runtime
+10.0.14 or a later 10.0 patch.
+
 A published compiler package holds the SDK's linux-x64 files in `tools/fsharp/`, which are
 ReadyToRun images for linux-x64. The runtime of macOS or Linux arm64 refuses to load them
 (`BadImageFormatException`, fsc exits with 134) unless ReadyToRun is off for the process; the IL
@@ -493,13 +497,14 @@ lists the variables the .NET tasks read.
 | `XAKE_CSC_SERVER` | `csc` compiler server when `CSC_SERVER` is unset: `on` or `off` (default `on`) |
 | `CSC_JOBS` / `FSC_JOBS` | At most this many `csc` / `fsc` processes at once (`0` or unset: unlimited); not a dependency, changing it rebuilds nothing; a target's `throttle` takes its place (see [csc-server.md](csc-server.md#limiting-concurrent-compiles-csc_jobs-fsc_jobs)) |
 | `CSC_TOOLSET` | `csc` compiler package version (`Microsoft.Net.Compilers.Toolset`) for targets with no `toolset`; empty or unset means the SDK's compiler |
+| `FSC_TOOLSET` | `fsc` compiler package for targets with no `toolset`: a version of `Xake.FSharp.Compiler`, or `<id>/<version>`; empty or unset means the SDK's compiler (see [fsc](#fsc)) |
 | `NUGET_PACKAGES` | The build's package folder, relative to the project root or absolute; default `.packages`; the environment variable of the same name is not read (see below) |
 | `NUGET_FETCH` | `off` turns off every download into the package folder (a missing package fails the build); default `on`; any other value than on/off fails |
 | `NETCORE_REF_VERSION` | Pins of the `Microsoft.NETCore.App.Ref` targeting pack, one per major.minor (`6.0.36;7.0.20`); a pinned `netN.0` target always compiles against the NuGet package at that version, never an installed pack (see [csc](#csc)) |
 | `NETFX_REFERENCE_ASSEMBLIES_VERSION` | Version of the `Microsoft.NETFramework.ReferenceAssemblies.*` packages .NET Framework targets compile against (default 1.0.3) |
 | `NETSTANDARD_LIBRARY_VERSION` / `NETSTANDARD_LIBRARY_REF_VERSION` | Versions of the `NETStandard.Library` (netstandard2.0, default 2.0.3) and `NETStandard.Library.Ref` (netstandard2.1, default 2.1.0) reference packages |
-| `FSHARP_CORE_VERSION` | `FSharp.Core` package version `fsc` references by default (8.0.100); for a `netN.0` target only when set, else the SDK's own |
-| `HERMETIC` | `on`: every composed `csc`/`fsc` compilation must name only paths under the project root and the build's package folder (`NUGET_PACKAGES`); fsc's compiler may come from an SDK `global.json` pins exactly (`rollForward: disable`). Missing configuration fails at resolve time naming the variable that fixes it. `on`/`off` (also `true`/`yes`/`1`, `false`/`no`/`0`), default `off`; see [dotnet-build.md](dotnet-build.md#hermetic-mode) |
+| `FSHARP_CORE_VERSION` | `FSharp.Core` package version `fsc` references by default (8.0.100); for a `netN.0` target only when set or with a toolset, else the SDK's own |
+| `HERMETIC` | `on`: every composed `csc`/`fsc` compilation must name only paths under the project root and the build's package folder (`NUGET_PACKAGES`); fsc's compiler comes from a package (`FSC_TOOLSET`) or from an SDK `global.json` pins exactly (`rollForward: disable`). Missing configuration fails at resolve time naming the variable that fixes it. `on`/`off` (also `true`/`yes`/`1`, `false`/`no`/`0`), default `off`; see [dotnet-build.md](dotnet-build.md#hermetic-mode) |
 
 ```bash
 dotnet fsi build.fsx -- -- build -d NETFX-TARGET:net-4.6.2
@@ -512,7 +517,8 @@ the prefix, the provider that supplies the tools. See
 
 ### Where packages go
 
-Xake restores a few NuGet packages itself: the `toolset` compiler (`toolset`, `CSC_TOOLSET`),
+Xake restores a few NuGet packages itself: the `toolset` compilers (`toolset`, `CSC_TOOLSET`,
+`FSC_TOOLSET`),
 the reference packs (`NETStandard.Library` for netstandard2.0,
 `Microsoft.NETFramework.ReferenceAssemblies.*` for .NET Framework) and `fsc`'s default
 `FSharp.Core`. They go to, and are read from, one package folder:

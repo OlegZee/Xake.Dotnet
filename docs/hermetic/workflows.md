@@ -6,7 +6,7 @@ fail when the lock is missing or stale, and a release build turns the result int
 packages. Each scenario says what happens, what to write in `build.fsx`, what to commit, what
 the machine needs, and what the failure messages look like.
 
-Versions: the snippets reference `Xake.Dotnet 4.0.0`, which carries `Xake.Hermetic.Dotnet` and
+Versions: the snippets reference `Xake.Dotnet 5.1.0`, which carries `Xake.Hermetic.Dotnet` and
 brings `Xake`. The **(run)** marks below were made on the earlier separate packages
 `Xake 3.4.0.21` and `Xake.Hermetic.Dotnet 0.1.0.22`.
 
@@ -147,6 +147,10 @@ Precedence: `cscpath`, then the block's `toolset`, then `CSC_TOOLSET`, then the 
 (`var "CSC_TOOLSET" "4.12.0"`) rather than on the command line, so every machine gets the
 same value.
 
+F# has the same since 5.1: `toolset "10.0.403"` in an `fsc {}` block, else `FSC_TOOLSET`, takes fsc
+from the package `Xake.FSharp.Compiler`, whose version is the SDK version
+([../tasks.md](../tasks.md#fsc)).
+
 ### The SDK: `global.json`
 
 Commit a `global.json` with an exact pin:
@@ -158,11 +162,11 @@ Commit a `global.json` with an exact pin:
 It selects the SDK for `dotnet fsi` itself, for the SDK compiler (`DotNetFwk` asks
 `dotnet --version` in the project root) and for msbuild in scenario B. A pin the machine does
 not have makes `dotnet fsi` fail before Xake starts: "A compatible .NET SDK was not found.
-Requested SDK version: ..." **(run)**. With `CSC_TOOLSET` the composed compile no longer
-depends on the SDK's compiler, but `dotnet fsi` still does.
+Requested SDK version: ..." **(run)**. With `CSC_TOOLSET` and `FSC_TOOLSET` the composed compiles no
+longer depend on the SDK's compilers, but `dotnet fsi` still does.
 
-A lock entry that names the SDK's compiler (an `fsc {}` block, a composed `csc {}` without a
-toolset, an imported project) records the exactly pinned SDK as a **prerequisite**
+A lock entry that names the SDK's compiler (a composed `csc {}` or `fsc {}` without a toolset, an
+imported project without a compiler package) records the exactly pinned SDK as a **prerequisite**
 (`"Prerequisites": [ { "Kind": "dotnet-sdk", "Version": "8.0.425", "Pin":
 "$(ProjectRoot)/global.json" } ]` under `Dependencies`), and a build from the lock checks it
 first ([lock.md](lock.md#prerequisites)). Without the exact pin the recording warns `'<name>':
@@ -579,7 +583,7 @@ a fresh database is what makes every target rebuild and every gate run.
 | composed, SDK compiler | `global.json` selects another SDK | fails with `~ Compiler.Path: .../sdk/8.0.425/... -> .../sdk/10.0.401/...` and `~ Compiler.Version: 4.11.0-3.25569.22 -> 5.9.0-1.26423.113` **(run)** |
 | imported, SDK compiler | the SDK is not installed | `'<name>': the lock names the compiler of SDK <v> (<path>), which is not installed; install that SDK or re-import with the installed one` (covered by a test) |
 | any entry with a `dotnet-sdk` prerequisite (exact pin at record time) | the SDK is not installed | before anything else: `'<name>': the lock needs the .NET SDK <v> (prerequisite from $(ProjectRoot)/global.json), which is not installed under '<root>'; install it (dotnet-install --version <v> --install-dir <root>)` (covered by a test) |
-| toolset (`toolset`, `CSC_TOOLSET`) | any | the compiler package is restored; the SDK only has to run `dotnet fsi` |
+| toolset (`toolset`, `CSC_TOOLSET`, `FSC_TOOLSET`) | any | the compiler package is restored; the SDK only has to run `dotnet fsi`, and fsc needs a .NET runtime of its own major.minor ([../tasks.md](../tasks.md#fsc)) |
 
 An imported lock also names SDK reference packs and analyzers under `$(DotnetRoot)` (for
 `net8.0` and similar targets). Those exist only with the same SDK, so for imported locks the

@@ -38,11 +38,11 @@ The same with the resolved compilation in hand:
 }
 ```
 
-An F# library, gated the same way (the compiler is the SDK's `fsc.dll`: pin the SDK in
-`global.json`):
+An F# library, gated the same way (without `toolset` the compiler is the SDK's `fsc.dll`: pin the SDK
+in `global.json`):
 
 ```fsharp
-"out/lib.dll" ..> fsc { targetfwk "net8.0"; src !!"src/*.fs"; lock "locks/lib.json" }
+"out/lib.dll" ..> fsc { targetfwk "net8.0"; src !!"src/*.fs"; toolset "10.0.403"; lock "locks/lib.json" }
 ```
 
 Restore the packages a lock names, checked against their recorded sha512:

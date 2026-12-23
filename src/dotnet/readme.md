@@ -19,7 +19,8 @@ See [Xake documentation](https://github.com/OlegZee/Xake/wiki/Introduction) for 
 
 ## Prerequisites
 
-The .NET SDK 8.0+ (see `global.json`). Nothing else: the compilers come from the SDK and the
+The .NET SDK 8.0+ (see `global.json`). Nothing else: the compilers come from the SDK (or, with
+`toolset`, from a NuGet package) and the
 .NET Framework reference assemblies from the
 `Microsoft.NETFramework.ReferenceAssemblies.*` packages, restored on first use -- so
 full-framework binaries can be built on any OS without a Framework installation.
@@ -54,6 +55,9 @@ script variable `CSC_SERVER` sets it for the whole script) and `resolve` (return
 `Csc` for `Csc.run` instead of compiling). From record syntax use `Csc.compile settings`. All of
 it is in [docs/tasks.md](https://github.com/OlegZee/Xake.Dotnet/blob/dev/docs/tasks.md).
 
+`fsc` takes `toolset "<version>"` too (or the script variable `FSC_TOOLSET`): the F# compiler of that
+.NET SDK version from the package `Xake.FSharp.Compiler`, without that SDK installed.
+
 ## Reproducible builds (`Xake.Hermetic.Dotnet`)
 
 > **API may change.** The hermetic part is still settling: until this note is removed, an
@@ -73,11 +77,11 @@ Compile gated by a lock (recorded on the first build, enforced afterwards):
 "out/app.dll" ..> csc { targetfwk "net472"; src !!"src/*.cs"; lock "locks/app.json" }
 ```
 
-An F# library, gated the same way (the compiler is the SDK's `fsc.dll`: pin the SDK in
-`global.json`):
+An F# library, gated the same way (without `toolset` the compiler is the SDK's `fsc.dll`: pin the SDK
+in `global.json`):
 
 ```fsharp
-"out/lib.dll" ..> fsc { targetfwk "net8.0"; src !!"src/*.fs"; lock "locks/lib.json" }
+"out/lib.dll" ..> fsc { targetfwk "net8.0"; src !!"src/*.fs"; toolset "10.0.403"; lock "locks/lib.json" }
 ```
 
 Restore the packages a lock names, checked against their recorded sha512:

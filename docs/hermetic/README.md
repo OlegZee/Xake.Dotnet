@@ -1,6 +1,6 @@
 # Xake.Hermetic.Dotnet
 
-## In `Xake.Dotnet` 4.0.0 (unreleased; planned as 0.11.0)
+## In `Xake.Dotnet` 4.0.0 (2026-11-03; planned as 0.11.0)
 
 - **Ships inside the package `Xake.Dotnet` 4.0.0**, on `Xake [4.0.0, 5.0)`; the package
   `Xake.Hermetic.Dotnet` ends at 0.10.0 (range `[3.14.0.45, 4.0)`). Replace
@@ -441,13 +441,15 @@ open Xake.Hermetic.Dotnet
 `Lock.build` gates against the lock, restores what it names, resolves the revision token and
 then calls `Csc.run` (`Fsc.run` for `Lock.Compilation.Fsc f`).
 
-An F# library the same way. The compiler is the SDK's `fsc.dll`, so pin the SDK
-(`global.json` with `rollForward: disable`):
+An F# library the same way. `toolset` (or `FSC_TOOLSET` for the whole script) takes fsc from the
+package `Xake.FSharp.Compiler` (since 5.1); without it the compiler is the SDK's `fsc.dll`, so pin
+the SDK (`global.json` with `rollForward: disable`):
 
 ```fsharp
 "out/lib.dll" ..> fsc {
     targetfwk "net8.0"
     src !!"src/Lib.fs"
+    toolset "10.0.403"
     lock "locks/lib.json"
 }
 ```
