@@ -121,6 +121,159 @@ module internal CompilerRunner =
 
     let private sha256 (path: string) = if File.Exists path then Hash.sha256 path else ""
 
+    /// The platform a ReadyToRun image was compiled for. A compiler package cut from one
+    /// platform's SDK (`Xake.FSharp.Compiler`'s main one is linux-x64) carries ReadyToRun images that the
+    /// runtime of another platform refuses to load (`BadImageFormatException`, exit 134) unless
+    /// ReadyToRun is off for the process; the IL then runs through the JIT, with the same output.
+    module ReadyToRun =
+        type Platform = { Os: string; Arch: string }
+            with override p.ToString () = p.Os + "-" + p.Arch
+
+        // the PE machine of a ReadyToRun image is the architecture XOR an OS mask
+        // (`IMAGE_FILE_MACHINE_*`, the runtime's `IMAGE_FILE_MACHINE_NATIVE_OS_OVERRIDE`)
+        let private osMasks = [ "windows", 0; "osx", 0x4644; "linux", 0x7B79; "freebsd", 0xADC4; "netbsd", 0x1993 ]
+        let private arches = [ 0x8664, "x64"; 0xAA64, "arm64"; 0x14C, "x86"; 0x1C4, "arm" ]
+
+        /// The platform a ReadyToRun image's PE machine value names, if any. Pure.
+        let decode (machine: int) : Platform option =
+            osMasks |> List.tryPick (fun (os, mask) ->
+                arches |> List.tryPick (fun (m, arch) -> if m = (machine ^^^ mask) then Some { Os = os; Arch = arch } else None))
+
+        /// The platform `dll` is ReadyToRun for; `None` for an IL-only image or a file that is
+        /// not a readable managed image.
+        let platformOf (dll: string) : Platform option =
+            try
+                use pe = new System.Reflection.PortableExecutable.PEReader (File.OpenRead dll)
+                let headers = pe.PEHeaders
+                if isNull headers.CorHeader || headers.CorHeader.ManagedNativeHeaderDirectory.Size = 0 then None
+                else decode (int headers.CoffHeader.Machine)
+            with _ -> None
+
+        /// The platform this process runs on, in the same terms.
+        let host () : Platform =
+#if NETFRAMEWORK
+            { Os = "windows"; Arch = (if System.Environment.Is64BitOperatingSystem then "x64" else "x86") }
+#else
+            let ri = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform
+            let os =
+                if ri System.Runtime.InteropServices.OSPlatform.Windows then "windows"
+                elif ri System.Runtime.InteropServices.OSPlatform.OSX then "osx"
+                elif ri System.Runtime.InteropServices.OSPlatform.Linux then "linux"
+                elif ri (System.Runtime.InteropServices.OSPlatform.Create "FREEBSD") then "freebsd"
+                else "unknown"
+            let arch =
+                match System.Runtime.InteropServices.RuntimeInformation.OSArchitecture with
+                | System.Runtime.InteropServices.Architecture.X64 -> "x64"
+                | System.Runtime.InteropServices.Architecture.Arm64 -> "arm64"
+                | System.Runtime.InteropServices.Architecture.X86 -> "x86"
+                | System.Runtime.InteropServices.Architecture.Arm -> "arm"
+                | other -> string other
+            { Os = os; Arch = arch }
+#endif
+
+        /// The platform of `dll` when it is ReadyToRun for another platform than `host`.
+        let foreignTo (host: Platform) (dll: string) : Platform option =
+            match platformOf dll with
+            | Some p when p <> host -> Some p
+            | _ -> None
+
+        /// `DOTNET_ReadyToRun=0` for a compiler that is ReadyToRun for another platform, unless
+        /// the plan's environment or this process's sets `DOTNET_ReadyToRun` already; with the
+        /// note to trace. Nothing for an IL-only or a native compiler.
+        let environmentFor (launch: Launch) (environment: (string * string) list) =
+            match launch with
+            | Native _ -> [], None
+            | Dotnet dll ->
+                let explicitly =
+                    environment |> List.exists (fun (k, _) -> System.String.Equals (k, "DOTNET_ReadyToRun", System.StringComparison.OrdinalIgnoreCase))
+                    || not (isNull (System.Environment.GetEnvironmentVariable "DOTNET_ReadyToRun"))
+                if explicitly then [], None else
+                let here = host ()
+                match foreignTo here dll with
+                | Some target ->
+                    [ "DOTNET_ReadyToRun", "0" ],
+                    Some (sprintf "%s is ReadyToRun for %O; running it with DOTNET_ReadyToRun=0 on %O" (Path.GetFileName dll) target here)
+                | None -> [], None
+
+    /// A compiler package (`Xake.FSharp.Compiler`) carries its main compiler in `tools/fsharp/` --
+    /// one platform's ReadyToRun images, which the lock names on every OS -- and, for a platform
+    /// that cannot load those even with ReadyToRun off (Windows on arm64), that platform's own
+    /// compiler in `tools/fsharp-<rid>/`, listed in the package's `provenance.json`
+    /// (`variants.<rid>.files`: path -> sha256). On such a platform the runner verifies the
+    /// variant against `provenance.json` and runs it instead; the lock's hash of the main
+    /// `fsc.dll` is still what ties the package to the lock.
+    module Variant =
+        /// The RID a package folder is named by: `win-arm64`, `linux-x64`, `osx-arm64`.
+        let rid (p: ReadyToRun.Platform) = (if p.Os = "windows" then "win" else p.Os) + "-" + p.Arch
+
+        /// The package folder of a compiler at `<package>/tools/fsharp/fsc.dll`; `None` for any
+        /// other path (an SDK's compiler, a csc).
+        let packageOf (dll: string) : string option =
+            let full = Path.GetFullPath dll
+            let fsharp = Path.GetDirectoryName full
+            let tools = Path.GetDirectoryName fsharp
+            if Path.GetFileName full = "fsc.dll" && Path.GetFileName fsharp = "fsharp" && not (isNull tools) && Path.GetFileName tools = "tools"
+            then Some (Path.GetDirectoryName tools)
+            else None
+
+        /// `(package, variant folder)` when `dll` is a package's main compiler and the package
+        /// has a `tools/fsharp-<rid>/` folder for `hostRid`. Reads only whether the folder exists.
+        let choose (dll: string) (hostRid: string) : (string * string) option =
+            packageOf dll
+            |> Option.map (fun pkg -> pkg, Path.Combine (pkg, "tools", "fsharp-" + hostRid))
+            |> Option.filter (snd >> Directory.Exists)
+
+        /// Every file of the variant folder for `rid` checked against the package's
+        /// `provenance.json`: the same set of files, each with the listed sha256. `Error` names
+        /// the first file (or entry) that does not match.
+        let verify (pkg: string) (rid: string) (folder: string) : Result<unit, string> =
+            let provenance = Path.Combine (pkg, "provenance.json")
+            if not (File.Exists provenance) then
+                Result.Error (sprintf "%s has a compiler for %s (%s) but no provenance.json to verify it against" pkg rid folder)
+            else
+            let listed =
+                Json.parse (File.ReadAllText provenance)
+                |> Json.field "variants" |> Option.bind (Json.field rid) |> Option.bind (Json.field "files")
+            match listed with
+            | Some (Json.JObject files) ->
+                let slash (p: string) = p.Replace('\\', '/')
+                let onDisk =
+                    Directory.GetFiles (folder, "*", SearchOption.AllDirectories)
+                    |> Array.map (fun f -> slash (f.Substring(folder.Length).TrimStart('/', '\\')))
+                    |> Set.ofArray
+                let expected = files |> List.map fst |> Set.ofList
+                let mismatch =
+                    files |> List.tryPick (fun (name, sha) ->
+                        let path = Path.Combine (folder, name)
+                        match Json.asString sha with
+                        | _ when not (File.Exists path) -> Some (sprintf "%s is listed in provenance.json but missing" path)
+                        | Some h when Hash.sha256 path = h -> None
+                        | _ -> Some (sprintf "%s does not match its sha256 in provenance.json" path))
+                match mismatch, Set.difference onDisk expected |> Set.toList with
+                | Some msg, _ -> Result.Error msg
+                | None, extra :: _ -> Result.Error (sprintf "%s is not listed in provenance.json" (Path.Combine (folder, extra)))
+                | None, [] -> Ok ()
+            | _ -> Result.Error (sprintf "%s has a compiler for %s (%s) that its provenance.json does not list" pkg rid folder)
+
+        // a variant is verified once per process (each file hashed once, not per compile)
+        let private verified = System.Collections.Concurrent.ConcurrentDictionary<string, Result<unit, string>> ()
+
+        /// The launch to run: this platform's variant of a package compiler, verified, or
+        /// `launch` itself; with the note to trace. Fails when the variant does not verify.
+        let select (launch: Launch) : Launch * string option =
+            match launch with
+            | Native _ -> launch, None
+            | Dotnet dll ->
+                let hostRid = rid (ReadyToRun.host ())
+                match choose dll hostRid with
+                | None -> launch, None
+                | Some (pkg, folder) ->
+                    match verified.GetOrAdd (folder, fun _ -> verify pkg hostRid folder) with
+                    | Result.Error msg -> failwith msg
+                    | Ok () ->
+                        Dotnet (Path.Combine (folder, "fsc.dll")),
+                        Some (sprintf "running tools/fsharp-%s/fsc.dll (this platform's variant of %s)" hostRid pkg)
+
     /// Parses a jobs value: a positive integer is the limit; empty or `0` is unlimited
     /// (`Ok None`); anything else is `Error`.
     let parseJobs (value: string) : Result<int option, string> =
@@ -177,8 +330,17 @@ module internal CompilerRunner =
             match plan.ClientSwitchesNote with
             | Some note -> do! trace Debug "%s" note
             | None -> ()
+            // this platform's own compiler of a package that has one (Windows on arm64)
+            let launchUsed, variantNote = Variant.select plan.Launch
+            match variantNote with
+            | Some note -> do! trace Info "%s" note
+            | None -> ()
+            let readyToRunEnv, readyToRunNote = ReadyToRun.environmentFor launchUsed plan.Environment
+            match readyToRunNote with
+            | Some note -> do! trace Info "%s" note
+            | None -> ()
             let tool, commandLineArgs =
-                commandLine plan.Launch (plan.ClientSwitches @ plan.Leading @ [ "@" + rspFile ])
+                commandLine launchUsed (plan.ClientSwitches @ plan.Leading @ [ "@" + rspFile ])
 
             do! trace Debug "Command line: '%s %s'" tool (commandLineArgs |> String.concat " ")
 
@@ -203,7 +365,7 @@ module internal CompilerRunner =
                     shell {
                         cmd tool
                         args commandLineArgs
-                        envs plan.Environment
+                        envs (plan.Environment @ readyToRunEnv)
                         // `dotnet build` runs the compiler with cwd = the project's directory;
                         // some inputs are resolved against it rather than against an argument
                         // (an XML-doc `<include file='../..'>` path, CS1589)

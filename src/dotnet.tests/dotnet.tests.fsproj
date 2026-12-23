@@ -9,6 +9,7 @@
     <Compile Include="XakeTestBase.fs" />
     <Compile Include="DotnetTasksTests.fs" />
     <Compile Include="ToolsetTests.fs" />
+    <Compile Include="FscToolsetTests.fs" />
     <Compile Include="PackageRootTests.fs" />
     <Compile Include="SdkProbeTests.fs" />
     <Compile Include="CscServerTests.fs" />

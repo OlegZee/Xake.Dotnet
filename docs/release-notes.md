@@ -6,6 +6,36 @@ was the package `Xake.Hermetic.Dotnet` (up to 0.10.0), is in
 [Xake's release notes](https://github.com/OlegZee/Xake/blob/master/docs/release-notes.md) and,
 for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
 
+## Unreleased
+
+- **The F# compiler from a package: `fsc { toolset "<version>" }`, the script variable
+  `FSC_TOOLSET`**, the twin of `csc { toolset }`. The compiler is `tools/fsharp/fsc.dll` of the
+  package `Xake.FSharp.Compiler/<version>` (or `<id>/<version>`), restored into the build's package
+  folder; a lock records it under `$(NuGetPackageRoot)` with its hash, and a replay restores it
+  like any other package. The package is the `FSharp/` folder of an official .NET SDK, unchanged,
+  published on nuget.org by `OlegZee/xake-fsharp-compiler-pack` (the first one is 10.0.403); its
+  version is the SDK version. A lock no
+  longer needs the SDK that recorded it for fsc, and `HERMETIC=on` accepts fsc without an exact
+  `global.json` pin.
+- **Revisions.** A fourth version part is a packaging-only revision of a compiler package.
+  `toolset "10.0.405"` takes the newest revision NuGet finds (a restore of `10.0.405.*`;
+  `NUGET_FETCH=off`: the newest in the package folder); `"10.0.405.1"` or `"10.0.405.0"` is exact.
+  A lock records the resolved revision; `update-locks` may move it to a newer one.
+  `DotNetFwk.restoreLatestRevision` and `DotNetFwk.normalizeVersion` are the primitives.
+- A compiler that is ReadyToRun for another platform (a published compiler package's
+  main one is linux-x64) is started with `DOTNET_ReadyToRun=0`, read from its PE header; without
+  it the runtime of macOS or Linux arm64 refuses to load it (exit 134). An explicit `DOTNET_ReadyToRun` is kept.
+- A compiler package's own compiler for this platform (`tools/fsharp-<rid>/`: Windows x64 and
+  arm64, which load only their own images) is run in place of `tools/fsharp/fsc.dll`, after its files are
+  checked against the package's `provenance.json`; the lock still names the main compiler, so it
+  is the same on every OS.
+- With a toolset, the default `FSharp.Core` of a .NET target is the `FSharp.Core` package (as with
+  `FSHARP_CORE_VERSION`), never the compiler package's ReadyToRun copy, which fsc would copy into
+  the output.
+- `HERMETIC=on` message 6 (fsc from an unpinned SDK) names `FSC_TOOLSET` as the other way out.
+- `FscSettingsType` has a new field, `Toolset` (after `FscVersion`); a script that builds the
+  record with `FscSettings with ...` is unaffected.
+
 ## 5.0.0 (2026-11-21)
 
 `Xake.Dotnet` 5 runs on the Xake 5 engine: the package depends on `Xake [5.0.0, 6.0)`, the

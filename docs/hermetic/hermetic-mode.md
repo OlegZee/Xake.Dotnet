@@ -43,7 +43,8 @@ is "hermetic plus prerequisites".
 under `$(DotnetRoot)/sdk/<version>/` and nothing else (in particular not
 `$(DotnetRoot)/packs/`). It is allowed only where no package can replace it:
 
-- `fsc`: there is no NuGet F# compiler, so `<sdk>/FSharp/fsc.dll` can only be a prerequisite;
+- `fsc` from the SDK: `<sdk>/FSharp/fsc.dll` can only be a prerequisite (`FSC_TOOLSET`, or
+  `toolset` in the block, takes fsc from a compiler package instead, and then needs no pin);
 - an imported project (`Project.import`): msbuild decides, and the SDK's compiler and analyzers
   under `sdk/<version>/` are part of the evaluation. (A project that references
   `Microsoft.Net.Compilers.Toolset` itself imports with a compiler under `$(NuGetPackageRoot)`.)
@@ -126,7 +127,7 @@ A minimal script: [../hermetic-guide.md](../hermetic-guide.md#hermetic-mode).
 | 3 | `Csc.ofSettings` | `'<name>': HERMETIC=on: the compiler <path> comes from the .NET SDK; set CSC_TOOLSET (or toolset in the csc block) to take csc from the Microsoft.Net.Compilers.Toolset package` |
 | 4 | `ofSettings` | `'<name>': HERMETIC=on: the reference assemblies for net10.0 come from <path> under the .NET SDK; add a 10.0 version to NETCORE_REF_VERSION (this SDK bundles 10.0.12)` |
 | 5 | `Fsc.ofSettings` | `'<name>': HERMETIC=on: the default FSharp.Core <path> comes from the .NET SDK; set FSHARP_CORE_VERSION to take the FSharp.Core package, or reference an FSharp.Core.dll` |
-| 6 | `Fsc.ofSettings` | `'<name>': HERMETIC=on: fsc has no NuGet package, so the .NET SDK is a prerequisite and must be pinned exactly (found: <pin>); pin it in global.json: { "sdk": { "version": "<v>", "rollForward": "disable" } }` |
+| 6 | `Fsc.ofSettings` | `'<name>': HERMETIC=on: fsc from the .NET SDK makes the SDK a prerequisite, which must be pinned exactly (found: <pin>); pin it in global.json: { "sdk": { "version": "<v>", "rollForward": "disable" } }, or set FSC_TOOLSET (or toolset in the fsc block) to take fsc from a compiler package` |
 | 7 | `Fsc.ofSettings`, `Project.import` | `'<name>': HERMETIC=on: global.json (<file>) pins the .NET SDK <v>, but '<root>' does not have it; install it (dotnet-install --version <v> --install-dir <root>)` |
 | 8 | `ofSettings` | `'<name>': HERMETIC=on: <path> is outside the project root '<root>' and the package folder '<folder>', and no prerequisite covers it` |
 | 9 | `Lock.record`, `Lock.buildWith`, `Project.import` | `'<name>': HERMETIC=on: refusing to write the lock '<lock>': <tokenized path> is outside $(ProjectRoot) and $(NuGetPackageRoot), and no prerequisite covers it` |

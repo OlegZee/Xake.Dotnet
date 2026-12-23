@@ -35,6 +35,13 @@ module FscTypes =
         TargetFramework: string
         /// Use a specific F# compiler version (the Windows registry provider only).
         FscVersion: string option
+        /// Compiler package (`toolset`): `<version>` of `Xake.FSharp.Compiler`, or
+        /// `<id>/<version>` of another package of that shape (`tools/fsharp/fsc.dll`, the
+        /// SDK's `FSharp/` folder unchanged); `10.0.405` is its newest revision, `10.0.405.1`
+        /// (or `10.0.405.0`) exactly that one. The compiler comes from the package folder instead
+        /// of the SDK. `None` inherits the script variable `FSC_TOOLSET`; unset or empty: the
+        /// SDK's `fsc.dll`.
+        Toolset: string option
         /// Xml documentation file to produce alongside the assembly.
         Doc: File option
         /// Custom command-line arguments
@@ -66,6 +73,7 @@ module FscTypes =
             Define = []
             TargetFramework = null
             FscVersion = None
+            Toolset = None
             Doc = None
             CommandArgs = []
             FailOnError = true
@@ -275,6 +283,49 @@ module Fsc =
           for p in Option.toList f.RuntimeConfig do yield { HermeticMode.Role = HermeticMode.Other; HermeticMode.Path = p } ]
         |> List.distinctBy (fun i -> i.Path)
 
+    /// The package `toolset "<version>"` names: the F# compiler of an SDK, repackaged unchanged
+    /// (the SDK's `FSharp/` folder under `tools/fsharp/`).
+    let toolsetPackageId = "Xake.FSharp.Compiler"
+
+    /// The version part of a `toolset` spec.
+    type ToolsetVersion =
+        /// `<major>.<minor>.<patch>`: the newest published revision (`<v>` or `<v>.<n>`)
+        | LatestRevision of string
+        /// A four-part or prerelease version, normalized as NuGet names its folder
+        /// (`10.0.405.0` -> `10.0.405`): exactly that one
+        | Exact of string
+
+    /// `<id>/<version>`, or a bare `<version>` of `toolsetPackageId`. A three-part numeric
+    /// version floats to its newest revision (a compiler package's revision only fixes the
+    /// packaging: its `tools/fsharp/` is the same in every revision); four parts, or a
+    /// prerelease, name one version exactly.
+    let parseToolset (spec: string) : string * ToolsetVersion =
+        let id, version =
+            match spec.Trim().Split '/' with
+            | [| id; v |] when id.Trim() <> "" && v.Trim() <> "" -> id.Trim(), v.Trim()
+            | [| v |] when v <> "" -> toolsetPackageId, v
+            | _ -> failwithf "fsc toolset '%s': expected <version> or <package id>/<version>" spec
+        let parts = version.Split '.'
+        let numeric = parts |> Array.forall (fun p -> p <> "" && p |> Seq.forall System.Char.IsDigit)
+        if numeric && parts.Length = 3 then id, LatestRevision (DotNetFwk.normalizeVersion version)
+        else id, Exact (DotNetFwk.normalizeVersion version)
+
+    /// `tools/fsharp/fsc.dll` of the toolset package `spec` names (`parseToolset`), fetching the
+    /// package into the build's package folder when it is not there: `DotNetFwk.restorePackage`
+    /// for an exact version, `DotNetFwk.restoreLatestRevision` for a bare one.
+    let private restoreToolsetCompiler (spec: string) =
+        recipe {
+            let packageId, version = parseToolset spec
+            let! version, dir =
+                match version with
+                | Exact v -> recipe { let! dir = DotNetFwk.restorePackage None packageId v in return v, dir }
+                | LatestRevision v -> DotNetFwk.restoreLatestRevision None packageId v
+            let dll = dir </> "tools" </> "fsharp" </> "fsc.dll"
+            if not (File.Exists dll) then
+                failwithf "fsc toolset %s %s: the package folder %s has no compiler at %s (not a compiler package, or a partial restore? delete the folder and rebuild)" packageId version dir dll
+            return dll
+        }
+
     /// <summary>
     /// Composes an `Fsc` from the settings at recipe time, without running the compiler (what
     /// `fsc { ...; resolve }` returns). The argument list, in order: `--nologo`, `--target:`,
@@ -292,9 +343,11 @@ module Fsc =
     /// framework (`net10.0` for SDK 10.0.x). The default `FSharp.Core` is the `FSharp.Core`
     /// package at `FSHARP_CORE_VERSION`, else `DotNetFwk.fsharpCoreVersion`, for netstandard
     /// and .NET Framework (`DotNetFwk.fsharpCoreReference`); for .NET, the same package
-    /// (`lib/netstandard2.1`) when `FSHARP_CORE_VERSION` is set, else the SDK's own (next to
-    /// `fsc.dll`). Every reference, the defaulted ones included, is
-    /// recorded like any other. The compiler is the SDK's `fsc.dll` (`DotNetFwk.fscCompiler`);
+    /// (`lib/netstandard2.1`) when `FSHARP_CORE_VERSION` is set or a toolset names the
+    /// compiler, else the SDK's own (next to `fsc.dll`). Every reference, the defaulted ones
+    /// included, is recorded like any other. The compiler is `tools/fsharp/fsc.dll` of the
+    /// `toolset` package (else `FSC_TOOLSET`); without one, the SDK's
+    /// `fsc.dll` (`DotNetFwk.fscCompiler`);
     /// on the other providers, `FscTool` with `fscver`/`FSCVER`. A `.resx` resource becomes
     /// a permanent `(resx, .resources)` pair under `obj/xake/<name>/`, as for csc. With no
     /// `Out`, the output is the target of the rule this runs in.
@@ -381,11 +434,35 @@ module Fsc =
                     | all -> all
                 frameworkRefs @ (settings.RefGlobal |> List.map lookup |> List.filter (fun r -> not (List.contains r frameworkRefs)))
 
-            // FSharp.Core unless the settings reference one: for .NET the SDK's own (next to
+            // `toolset` (else `FSC_TOOLSET`, read only when the block names none): the compiler
+            // from a package (`toolsetCompiler`); references and env vars still come from the
+            // targeted framework
+            let! toolset =
+                match settings.Toolset with
+                | Some _ -> recipe { return settings.Toolset }
+                | None ->
+                    recipe {
+                        let! var = getVar "FSC_TOOLSET"
+                        return var |> Option.map (fun v -> v.Trim()) |> Option.filter ((<>) "")
+                    }
+            let! toolsetCompiler =
+                match toolset with
+                | None -> recipe { return None }
+                | Some spec ->
+                    recipe {
+                        let! dll = restoreToolsetCompiler spec
+                        return Some dll
+                    }
+
+            // FSharp.Core unless the settings reference one: for .NET the SDK's own (next to its
             // fsc.dll, the version the compiler is built with and what `dotnet build` picks by
-            // default) unless FSHARP_CORE_VERSION is set; for netstandard and .NET Framework,
-            // and for .NET with FSHARP_CORE_VERSION set, the FSharp.Core package at a pinned
-            // version (`DotNetFwk.fsharpCoreReference`), restored into the build's package folder
+            // default) unless FSHARP_CORE_VERSION is set or a toolset names the compiler; for
+            // netstandard and .NET Framework, for .NET with FSHARP_CORE_VERSION set, and for .NET
+            // with a toolset, the FSharp.Core package at a pinned version
+            // (`DotNetFwk.fsharpCoreReference`), restored into the build's package folder. Not the
+            // toolset package's `tools/fsharp/FSharp.Core.dll`: fsc copies the referenced
+            // FSharp.Core next to the output, and that one is ReadyToRun for the platform the
+            // package was cut from (linux-x64), which another platform's runtime refuses to load
             let hasFSharpCore =
                 refsNamed "FSharp.Core.dll" || (globalRefs |> List.exists (fileNamed "FSharp.Core.dll"))
             let! fsharpCoreVar =
@@ -397,7 +474,7 @@ module Fsc =
                     }
             let! defaultFSharpCore =
                 if hasFSharpCore then recipe { return [] }
-                elif isNetcore && Option.isNone fsharpCoreVar then
+                elif isNetcore && Option.isNone fsharpCoreVar && Option.isNone toolsetCompiler then
                     recipe { return DotNetFwk.sdkFSharpCore targetFwkInfo |> Option.toList }
                 else
                     recipe {
@@ -437,9 +514,10 @@ module Fsc =
             // only to the other providers (the registry's fsc.exe), so the variable is read
             // -- and becomes a dependency -- only there
             let! compilerPath =
-                match DotNetFwk.fscCompiler fwkInfo with
-                | Some dll -> recipe { return dll }
-                | None ->
+                match toolsetCompiler, DotNetFwk.fscCompiler fwkInfo with
+                | Some dll, _ -> recipe { return dll }
+                | None, Some dll -> recipe { return dll }
+                | None, None ->
                     recipe {
                         let! fscVer = getVar "FSCVER"
                         match fwkInfo.FscTool ([settings.FscVersion; fscVer] |> Impl.coalesce) with

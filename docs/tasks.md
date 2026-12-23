@@ -240,6 +240,7 @@ referenced implicitly, so this too needs nothing but the SDK, on any OS:
 | `notailcalls` | -- | `--tailcalls-` |
 | `noframework` | -- | kept for compatibility; `--noframework` is always passed now |
 | `fscver` | `string` | compiler version, Windows registry provider only (also `FSCVER`) |
+| `toolset` | `string` | the compiler from a package instead of the SDK: `<version>` of `Xake.FSharp.Compiler`, or `<id>/<version>` (also `FSC_TOOLSET`); see below |
 | `platform` | `TargetPlatform` | recorded, not passed to fsc (it never was) |
 | `args` | `string list` | extra arguments, appended last |
 | `nofailonerror` | -- | a compile error does not fail the build |
@@ -257,9 +258,11 @@ Unless a `ref` already names an `FSharp.Core.dll`, one is referenced: for netsta
 Framework the `FSharp.Core` NuGet package at `DotNetFwk.fsharpCoreVersion` (8.0.100, what Xake
 itself pins) or the script variable `FSHARP_CORE_VERSION`, its `lib/netstandard2.0` build
 (`lib/netstandard2.1` for netstandard2.1), restored into the package cache on first use; for a
-.NET target the same package's `lib/netstandard2.1` build when `FSHARP_CORE_VERSION` is set,
-else the SDK's (next to `fsc.dll`, the version the compiler ships with; `HERMETIC=on` requires
-the variable, since the SDK's file cannot be restored). The package build
+.NET target the same package's `lib/netstandard2.1` build when `FSHARP_CORE_VERSION` is set or a
+`toolset` names the compiler, else the SDK's (next to `fsc.dll`, the version the compiler ships
+with; `HERMETIC=on` requires the variable or `toolset`, since the SDK's file cannot be restored).
+Never the toolset package's own `FSharp.Core.dll`: fsc copies the referenced one next to the
+output, and the package's is ReadyToRun for linux-x64. The package build
 references `netstandard 2.0.0.0`, so a .NET Framework target also gets a type-forwarding
 `netstandard.dll`: the reference assemblies' own `Facades/netstandard.dll` from 4.7.1 on, below
 that the one in the `Microsoft.NET.Build.Extensions` 2.2.101 package
@@ -280,8 +283,54 @@ fsc creates the directory of `--out` and the task that of `doc`.
 symbol named `A;B`, so the task emits a separate `--define:` for each.
 
 The compiler is the SDK's `<sdk>/FSharp/fsc.dll` (the SDK a `global.json` in or above the project
-root selects), started as `dotnet fsc.dll`. There is no `fscpath`, and `fscver`/`FSCVER` only
-matter to the Windows registry provider (an installed full-framework `fsc.exe`, untested).
+root selects), started as `dotnet fsc.dll`, unless `toolset` (else the script variable
+`FSC_TOOLSET`) names a compiler package: then it is that package's `tools/fsharp/fsc.dll`, restored
+into the build's package folder when missing, and its lock entry carries the file's hash like any
+package file. A compiler package is the `FSharp/` folder of an official .NET SDK, unchanged, under
+`tools/fsharp/` (`Xake.FSharp.Compiler`, made and published by `OlegZee/xake-fsharp-compiler-pack`;
+the versions there are: https://www.nuget.org/packages/Xake.FSharp.Compiler;
+`<id>/<version>` names another package of that shape). Its version is the SDK version, and a
+fourth part is a revision that only fixes the packaging -- `tools/fsharp/` is the same in every
+revision of a version:
+
+| `toolset` | the compiler package |
+|---|---|
+| `"10.0.405"` | the newest revision: the highest of `10.0.405`, `10.0.405.1`, ... that NuGet finds (`DotNetFwk.restoreLatestRevision`, a restore of the floating `10.0.405.*`; with `NUGET_FETCH=off`, the highest already in the package folder) |
+| `"10.0.405.1"`, `"10.0.405.0"` | exactly that one (`.0` is the first publication, `10.0.405`) |
+| `"11.0.100-preview.3.25201.16"` | exactly that one (a prerelease never floats) |
+
+A lock records the revision it resolved, so a replay never floats; `update-locks` (any re-recording)
+resolves a bare version again and moves to a newer revision, which changes the lock's path but
+not the compiler. A lock's package graph lists the compiler package (with its nupkg sha512)
+only when the project also references it, for example
+`<PackageReference Include="Xake.FSharp.Compiler" Version="10.0.405" PrivateAssets="all" />`;
+the graph then keeps that version until `LOCK_REFRESH=Xake.FSharp.Compiler`, so refresh it together
+with `toolset`. Otherwise the replay restores it by id and version and checks `fsc.dll` against the lock's hash,
+not the nupkg (as for the csc toolset and reference packs). `toolset` replaces the compiler
+only: references and environment variables still come from the target framework.
+
+A published compiler package holds the SDK's linux-x64 files in `tools/fsharp/`, which are
+ReadyToRun images for linux-x64. The runtime of macOS or Linux arm64 refuses to load them
+(`BadImageFormatException`, fsc exits with 134) unless ReadyToRun is off for the process; the IL
+then runs through the JIT, with the same output, the start is slower. Windows refuses another
+platform's images even with ReadyToRun off, so the package also carries the win-x64 and
+win-arm64 SDKs' compilers in `tools/fsharp-win-x64/` and `tools/fsharp-win-arm64/`, listed with
+their files' sha256 in the package's `provenance.json` (`variants`). A lock always names the main
+compiler, `tools/fsharp/fsc.dll`, with its hash, so locks stay the same on every OS. On a
+platform that has its own folder (`tools/fsharp-<rid>/`), the runner still checks the main
+`fsc.dll` against the lock, then checks every file of that folder against `provenance.json`
+(the same files, each with its sha256; a mismatch fails naming the file) and runs that
+`fsc.dll` instead (traced: `running tools/fsharp-win-x64/fsc.dll (this platform's variant of
+<package>)`). That check is weaker than a hash in the lock: `provenance.json` and the variant's
+files could be replaced together; it is the level of the package's other files today, which
+only the nupkg's sha512 covers, at fetch time. For the compiler that runs, the runner reads its PE header and, for a
+ReadyToRun image of another platform than the machine's, starts it with `DOTNET_ReadyToRun=0`
+(traced: `fsc.dll is ReadyToRun for linux-x64; running it with DOTNET_ReadyToRun=0 on
+osx-arm64`); an explicit `DOTNET_ReadyToRun` in the environment is left alone. MSBuild users of
+the package's `build/` targets on such a platform set `DOTNET_ReadyToRun=0` themselves: the F#
+targets pass no environment to the `Fsc` task. There is no
+`fscpath`, and `fscver`/`FSCVER` only matter to the Windows registry provider (an installed
+full-framework `fsc.exe`, untested).
 
 ### Record syntax: `Fsc.compile`
 
