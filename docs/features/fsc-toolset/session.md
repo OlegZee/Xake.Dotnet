@@ -3,9 +3,9 @@
 Branch `feature/fsc-toolset` from `dev` at `41fa6e8`, in the worktree `../Xake.Dotnet-fsc-toolset`
 (the main checkout stays on `dev`). Goal and decisions: `brief.md`.
 
-## State at 2026-12-20
+## State at 2026-12-23
 
-Committed on `feature/fsc-toolset`, PR to `dev` opened. The packer and its release workflow are
+PR #26, squash-merged into `dev`. The packer and its release workflow are
 https://github.com/OlegZee/xake-fsharp-compiler-pack; the local trial (a clone of this repository
 building itself on a package) is outside the repository, in `../fsharp-compiler-pack`.
 The packer is `pack.ps1` (PowerShell): its package entries are byte-identical to the earlier
@@ -49,6 +49,11 @@ the 7.7.1 dotnet tool crashes on macOS). The deflate bytes differ between those 
   is linux-x64's and Windows x64 has its own folder too. No code change here: `Variant` is
   generic by RID.
 
+- `Xake.FSharp.Compiler` 10.0.403 is on nuget.org (2026-12-23), published from the pack repository's
+  release through Trusted Publishing. A lock whose graph lists the package keeps its version until
+  `LOCK_REFRESH=Xake.FSharp.Compiler`.
+
 ## Next step
 
-CI on the PR, then the owner's review and the open questions in `brief.md`.
+Merged into `dev`. Release Xake.Dotnet with it, then move `build.fsc.fsx` to `FSC_TOOLSET` ("Later"
+in `tracker.md`).

@@ -83,7 +83,8 @@ publishes no current F# compiler package (`Microsoft.FSharp.Compiler` and
 
 ## Open (owner)
 
-- No compiler package is published yet; until one is, `toolset`/`FSC_TOOLSET` needs a local feed.
+- `Xake.FSharp.Compiler` 10.0.403 is on nuget.org (2026-12-23); the self-build and its replay from
+  the lock pass with it from there on macOS 27. Other SDK versions are published as needed.
 - A lock made with `FSC_TOOLSET` alone does not list the compiler package in its package graph
   (no nupkg sha512): checked on the self-build (2026-12-20); the replay restores it by id and
   version and checks `fsc.dll`. A private `PackageReference` to the package adds it to the graph.

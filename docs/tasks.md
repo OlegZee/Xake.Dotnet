@@ -288,6 +288,7 @@ root selects), started as `dotnet fsc.dll`, unless `toolset` (else the script va
 into the build's package folder when missing, and its lock entry carries the file's hash like any
 package file. A compiler package is the `FSharp/` folder of an official .NET SDK, unchanged, under
 `tools/fsharp/` (`Xake.FSharp.Compiler`, made and published by `OlegZee/xake-fsharp-compiler-pack`;
+the versions there are: https://www.nuget.org/packages/Xake.FSharp.Compiler;
 `<id>/<version>` names another package of that shape). Its version is the SDK version, and a
 fourth part is a revision that only fixes the packaging -- `tools/fsharp/` is the same in every
 revision of a version:
@@ -303,7 +304,8 @@ resolves a bare version again and moves to a newer revision, which changes the l
 not the compiler. A lock's package graph lists the compiler package (with its nupkg sha512)
 only when the project also references it, for example
 `<PackageReference Include="Xake.FSharp.Compiler" Version="10.0.405" PrivateAssets="all" />`;
-otherwise the replay restores it by id and version and checks `fsc.dll` against the lock's hash,
+the graph then keeps that version until `LOCK_REFRESH=Xake.FSharp.Compiler`, so refresh it together
+with `toolset`. Otherwise the replay restores it by id and version and checks `fsc.dll` against the lock's hash,
 not the nupkg (as for the csc toolset and reference packs). `toolset` replaces the compiler
 only: references and environment variables still come from the target framework.
 

@@ -24,11 +24,14 @@ One line per item. Status as of 2026-12-20.
 - [x] Docs: wrong cross-platform JIT claim corrected (`brief.md`, `lock.md`), `tasks.md`, release notes
 - [x] Two targets: `CompilerRunner.Variant` runs `tools/fsharp-<rid>/fsc.dll` (win-arm64) after checking it against `provenance.json`; the lock keeps `tools/fsharp/fsc.dll`; unit tests (choice, verification: changed, extra, missing, unlisted)
 - [x] Three cuts (linux-x64 main, win-x64 and win-arm64 variants): docs only, `CompilerRunner.Variant` takes any `tools/fsharp-<rid>/`
-- [ ] Owner: review, squash-merge
+- [x] `Xake.FSharp.Compiler` 10.0.403 published on nuget.org; the self-build and the lock's replay pass with it (macOS 27)
+- [x] PR #26 squash-merged into `dev`
 
 ## Later
 
-- The fsc self-build (`build.fsc.fsx`) on `FSC_TOOLSET` once a compiler package is published
+- Run the Windows variant selection through Xake on a real Windows machine (x64, arm64): unit tests only so far.
+- Release of Xake.Dotnet with this feature (the "Unreleased" notes).
+- The fsc self-build (`build.fsc.fsx`) on `FSC_TOOLSET` once an Xake.Dotnet with it is published
   (its locks then stop naming SDK 10.0.403).
 - `Project.import` already records a package compiler when a project sets `DotnetFscCompilerPath`
   from the package's `build/` targets; not covered by a test here.

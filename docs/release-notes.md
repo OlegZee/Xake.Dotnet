@@ -13,7 +13,8 @@ for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
   package `Xake.FSharp.Compiler/<version>` (or `<id>/<version>`), restored into the build's package
   folder; a lock records it under `$(NuGetPackageRoot)` with its hash, and a replay restores it
   like any other package. The package is the `FSharp/` folder of an official .NET SDK, unchanged,
-  published by `OlegZee/xake-fsharp-compiler-pack`; its version is the SDK version. A lock no
+  published on nuget.org by `OlegZee/xake-fsharp-compiler-pack` (the first one is 10.0.403); its
+  version is the SDK version. A lock no
   longer needs the SDK that recorded it for fsc, and `HERMETIC=on` accepts fsc without an exact
   `global.json` pin.
 - **Revisions.** A fourth version part is a packaging-only revision of a compiler package.
