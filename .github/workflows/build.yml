@@ -101,3 +101,26 @@ jobs:
         name: windows-log-${{ github.run_number }}
         path: build.log
         retention-days: 5
+
+  # The F# compiler package on Windows arm64, which has a compiler of its own in it
+  # (tools/fsharp-win-arm64/); `windows` covers x64 with the same test.
+  windows-arm64:
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: |
+          8.0.x
+          10.0.x
+    - name: Build & test the fsc toolset
+      run: dotnet fsi build.fsx -- -- build test-project::dotnet -d "FILTER=published|Variant|variant"
+    - name: Upload build log
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: windows-arm64-log-${{ github.run_number }}
+        path: build.log
+        retention-days: 5
