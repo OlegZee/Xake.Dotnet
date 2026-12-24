@@ -36,17 +36,18 @@ wildcard. `Sources` keeps the files, in today's order, so the compiler's command
 change. Because the masks travel with the resolved record, `resolve` followed by `Lock.record`,
 `Lock.build` or `Lock.verify` works without a new API.
 
-**3. The lock** writes the masks under a key of their own, instead of `Sources`:
+**3. The lock** writes the masks into `Sources`, in the form a C# description's lock has today (owner,
+2026-12-25: the same as the project files; no new key):
 
 ```json
-"SourceMasks": [ "$(ProjectRoot)/src/**/*.cs", "!$(ProjectRoot)/src/obj/**/*" ]
+"Sources": [ "$(ProjectRoot)/src/**/*.cs", "!$(ProjectRoot)/src/obj/**/*" ]
 ```
 
-Roots are tokenized in mask spelling (`Roots.tokenizeMask`, `expandMask`), so `\(` and a root under
-`(x86)` survive. An explicit list of files is written as `Sources`, as today.
+An explicit list of files is written as today. An escape in a mask (`\(`) must survive the lock: the
+open item of `docs/features/mask-escapes/` is done here.
 
-**4. Comparison** (`Lock.diff`): both sides have masks: the masks are compared, the files are not.
-The lock has files only: as today.
+**4. Comparison** (`Lock.buildWith`, `verify`): the lock's `Sources` must equal the block's masks, or,
+for a lock recorded earlier, its files. Neither side has to guess whether a line is a mask.
 
 **5. Build** (`Lock.buildWith`): the recorded entry is compiled with the files the block has just
 resolved. The settings are always at hand there, so nothing is expanded from the lock. Only
@@ -58,8 +59,8 @@ the order to the fileset, and keeps doing so.
 ## Compatibility
 
 - An existing lock reads and gates as before, including its failure on an added file, until it is
-  recorded again (`update-locks`); then its `Sources` becomes `SourceMasks` once.
-- An older `Xake.Dotnet` cannot build a lock with `SourceMasks`: it reports every file as a difference.
+  recorded again (`update-locks`); then its `Sources` changes once.
+- An older `Xake.Dotnet` cannot build such a lock: it reports every file as a difference.
 - A script that builds a whole `Csc` / `Fsc` record by hand needs the new field; `{ c with ... }` does not.
 
 ## The price
@@ -74,14 +75,11 @@ compiler and the options are gated as before.
 - `ref` masks: every reference is hashed, the list must stay.
 - `Project.import`: `Import.record` is its replacement and keeps masks.
 - A `casesensitive` fileset: stays a list of files.
-- Descriptions keep masks in `Sources`; moving them to `SourceMasks` would give one form, and also fix the
-  escape left open in `docs/features/mask-escapes/`. It rewrites committed locks, so separately.
 
 ## Decisions for the owner
 
 1. Masks by default when a lock is recorded (proposed), or only on request, by an operation in the block?
-2. A key of its own, `SourceMasks` (proposed: a reader knows what it holds), or masks inside `Sources`, as
-   descriptions do?
+2. Decided 2026-12-25: masks inside `Sources`, as the locks of project files have them.
 3. The tracking fix (step 1) as a separate PR first (proposed), or together?
 
 ## Tests
