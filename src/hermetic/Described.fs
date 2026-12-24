@@ -578,7 +578,7 @@ module Described =
         Args: string list
         GlobalRefs: string list
         PackageRefs: string list
-        /// sources (F#) or absolute masks (C#)
+        /// absolute masks and files, an exclude with `!`, in the description's order
         Sources: string list
         Out: File
         Doc: string option
@@ -754,6 +754,12 @@ module Described =
     let private filesOf (paths: string list) =
         paths |> List.fold (fun fs p -> fs + (!! (PatternAst.escapePath p))) Fileset.Empty
 
+    /// The sources of an F# description as a fileset, in their order: file names, masks, and excludes
+    /// with `!`, after the real path of the project folder `dir`.
+    let private masksOf (dir: string) (sources: string list) =
+        MaskText.ofSources dir sources
+        |> List.fold (fun fs m -> if m.StartsWith "!" then fs - m.Substring 1 else fs + m) Fileset.Empty
+
     /// The description a block names (`project`), or a failure saying which operation needs it.
     let private projectOf (settings: string option) =
         match settings with
@@ -774,7 +780,7 @@ module Described =
                     TargetFramework = p.Framework
                     Out = Some p.Out
                     Target = p.Target
-                    Src = settings.Src + filesOf p.Sources
+                    Src = settings.Src + masksOf p.ProjectDir p.Sources
                     Ref = settings.Ref + filesOf p.PackageRefs
                     RefGlobal = settings.RefGlobal @ p.GlobalRefs
                     Define = settings.Define @ p.Defines |> List.distinct

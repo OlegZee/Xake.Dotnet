@@ -141,6 +141,22 @@ type ``Lock masks``(folder: string) =
         File.Delete (root </> ".xake")
         check "ci" [ "CI", "on" ] [ "A"; "C" ] [ "A"; "B" ]
 
+    /// An F# description with a mask among its sources: the lock keeps it, as for C#.
+    [<Test; Category("Integration")>]
+    member x.``masks in the sources of an F# description``() =
+        write "fs/a.fs" "module A\nlet x = 1\n"
+        write "fs/skip.fs" "not F#"
+        write "fs/xake.project.json" """{ "name": "L", "project": "L.fsproj", "language": "fsharp", "kind": "library", "frameworks": ["netstandard2.0"], "sources": ["*.fs", "!skip.fs"] }"""
+        let build label =
+            x.Run label [] [ "out/lib.dll" ] [ "out/lib.dll" ..> fsc { targetfwk "netstandard2.0"; project "fs/xake.project.json"; lock "locks/lib.json" } ]
+            typeNames "out/lib.dll"
+        Assert.That(build "record", Does.Contain "A")
+        let text = File.ReadAllText (root </> "locks/lib.json")
+        Assert.That(text, Does.Contain "\"$(ProjectRoot)/fs/*.fs\"")
+        write "fs/b.fs" "module B\nlet y = A.x\n"
+        Assert.That(build "added", Does.Contain "B")
+        Assert.That(File.ReadAllText (root </> "locks/lib.json"), Is.EqualTo text)
+
     [<Test; Category("Integration")>]
     member x.``another mask in the script is a drift``() =
         write "src/A.cs" (cs "A")

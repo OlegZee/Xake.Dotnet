@@ -13,6 +13,7 @@ for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
 - **`csc { src !!"src/*.cs"; lock }`, and `fsc` the same, record the mask**, as the lock of a project
   does, not the files it named that day. A file added, renamed or removed under it is compiled and
   leaves the lock alone; it used to make the lock stale. Another mask in the script is a drift.
+- An F# description with a mask among its `sources` (`"*.fs"`) keeps it in the lock too, as a C# one did.
 - Existing locks work as they did (compared by the files) until they are recorded again
   (`update-locks`): `Sources` then changes once. An older `Xake.Dotnet` does not match a lock with masks.
 - **What is given up:** a new source file no longer shows in the lock's diff, and CI does not stop on it.

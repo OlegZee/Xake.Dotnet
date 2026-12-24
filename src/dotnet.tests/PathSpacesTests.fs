@@ -7,6 +7,31 @@ open Xake
 open Xake.Tasks
 open Xake.Dotnet
 
+/// `Csc.SourceMasks`: the masks of a `src` fileset as a lock keeps them, the same on every OS. The
+/// builds that use them are in hermetic.tests.
+[<TestFixture>]
+type ``Source masks``() =
+    let slash (s: string) = s.Replace ('\\', '/')
+    // with a drive letter on Windows; its own reserved characters are characters of a name
+    let root = Path.GetFullPath (Path.Combine (Path.GetTempPath (), "work", "Foo (x86)[1]"))
+    let at (rest: string) = slash root + "/" + rest
+
+    [<Test>]
+    member _.``relative, absolute and based masks become one form``() =
+        let masks fileset = Impl.sourceMasks root fileset
+        Assert.That(masks (!! "src/**/*.cs" -- "src/obj/**/*" ++ "Top.cs"), Is.EqualTo [ at "src/**/*.cs"; "!" + at "src/obj/**/*"; at "Top.cs" ])
+        Assert.That(masks (!! (PatternAst.escapePath root + "/src/*.cs")), Is.EqualTo [ at "src/*.cs" ])
+        Assert.That(masks (Fileset.(~+) (Path.Combine (root, "src")) ++ "*.cs" ++ "../gen/{a,b}/*.cs"), Is.EqualTo [ at "src/*.cs"; at "gen/{a,b}/*.cs" ])
+        Assert.That(masks (!! @"p \(1\)/*.cs"), Is.EqualTo [ at @"p \(1\)/*.cs" ])
+        // beside the root: the shared folders as they are, the rest as mask text
+        let parent = slash (Path.GetDirectoryName root)
+        Assert.That(masks (!! @"../Bar \(x86\)/*.cs"), Is.EqualTo [ parent + @"/Bar \(x86\)/*.cs" ])
+
+    [<Test>]
+    member _.``a list of files and a case-sensitive fileset have none``() =
+        Assert.That(Impl.sourceMasks root (!! "b.cs" ++ "a.cs"), Is.Empty)
+        Assert.That(Impl.sourceMasks root (fileset { casesensitive; includes "*.cs" }), Is.Empty)
+
 /// Paths with a space on the compile path: the SDK under `C:\Program Files\dotnet`, a
 /// repository or a temp directory under one. .NET parses `ProcessStartInfo.Arguments` by the
 /// Windows rules on every OS, so a symlinked SDK directory with a space reproduces the
