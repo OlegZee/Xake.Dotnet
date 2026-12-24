@@ -6,6 +6,17 @@ was the package `Xake.Hermetic.Dotnet` (up to 0.10.0), is in
 [Xake's release notes](https://github.com/OlegZee/Xake/blob/master/docs/release-notes.md) and,
 for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
 
+## Unreleased
+
+### Fixes
+
+- **Braces and classes in the `sources` of a C# description with a lock** (`csc { project; lock }`,
+  `Locks.compile`): `src/{a,b}/*.cs` was read as a folder named `{a,b}`, found nothing, and the build
+  passed with an empty assembly. They are wildcards there as they are without a lock.
+- **A checkout or a sibling root whose path holds `(`, `[` or `{`** (`Program Files (x86)`): a build
+  from a description failed with XP003 (`fsc` always, `csc` without a lock), and so did a `Versions` or
+  `VersionSuffixes` mask that starts with a root (`$(Sibling)/**`), or it matched nothing.
+
 ## 5.1.0 (2026-12-23)
 
 fsc can come from a NuGet package, as csc could: a build no longer needs the exact .NET SDK its

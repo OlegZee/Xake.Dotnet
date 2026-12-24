@@ -257,7 +257,7 @@ module Locks =
                     let outputs =
                         (refs |> List.map (fun (o, _, _, _) -> o)) @ (refs |> List.collect (fun (_, _, _, t) -> t))
                         |> List.distinct
-                    let refFiles = outputs |> List.fold (fun fs o -> fs + (!! o)) Fileset.Empty
+                    let refFiles = outputs |> List.fold (fun fs o -> fs + (!! (PatternAst.escapePath o))) Fileset.Empty
                     let outFile = File.make (full (Path.Combine (outOf config fwk d.Name, assemblyName + ".dll")))
                     let! compilation =
                         match d.Language with
@@ -459,7 +459,8 @@ module Locks =
     /// `None` when none does. A mask ending in `**` covers every file below its folder (D12).
     /// </summary>
     let versionFor (versions: (string * 'v) list) (projectPath: string) : 'v option =
-        let covers (mask: string) = Path.matches (normal mask) "" (normal projectPath)
+        // the mask as written: a `\` in it may be an escape
+        let covers (mask: string) = Path.matches mask "" (normal projectPath)
         versions |> List.tryFind (fst >> covers) |> Option.map snd
 
     /// <summary>
@@ -631,7 +632,7 @@ module Locks =
             let projectPath = if relative = "" then Description.FileName else relative + "/" + Description.FileName
             // the masks may start with a script root (`$(Sibling)/**`)
             let! roots = Roots.currentWith settings.Roots
-            let expanded masks = masks |> List.map (fun (mask, v) -> Roots.expand roots mask, v)
+            let expanded masks = masks |> List.map (fun (mask, v) -> Roots.expandMask roots mask, v)
             // a mask with a root as the message shows it: with its expansion, to compare with the path
             let shown (mask: string) =
                 match normal (Roots.expand roots mask) with
@@ -642,7 +643,7 @@ module Locks =
                 let! version = var
                 return version
             | None ->
-                let suffixes = settings.VersionSuffixes |> List.map (fun (mask, v) -> Roots.expand roots mask, (mask, v))
+                let suffixes = settings.VersionSuffixes |> List.map (fun (mask, v) -> Roots.expandMask roots mask, (mask, v))
                 match versionFor suffixes projectPath, entry.Evaluation.Properties |> Map.tryFind "VersionPrefix" with
                 | Some (mask, suffix), Some prefix ->
                     let! suffix = suffix

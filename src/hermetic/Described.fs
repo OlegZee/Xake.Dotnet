@@ -588,6 +588,14 @@ module Described =
                     |> List.sortWith (fun a b -> System.String.CompareOrdinal (a, b))
         }
 
+    /// `expand` for the masks of a described compilation (`Plan.Sources`, the lock's `Sources`):
+    /// they start with the real path of the project folder `dir`, or of a folder above it, whose
+    /// `(`, `[` or `{` are characters of a name (`MaskText.escapeShared`).
+    let private expandSources (dir: string) (masks: string list) : Recipe<ExecContext, string list> =
+        masks |> List.map (fun m ->
+            if m.StartsWith "!" then "!" + MaskText.escapeShared dir (m.Substring 1) else MaskText.escapeShared dir m)
+        |> expand
+
     /// The generated folder of a described compilation: `obj/xake/<key>/<framework>[/<config>]`
     /// under the build's project root (`ProjectPlan.generatedKey`).
     let generatedDirOf (root: string) (key: string) (framework: string) (config: string option) : string =
@@ -777,7 +785,7 @@ module Described =
         }
 
     let private filesOf (paths: string list) =
-        paths |> List.fold (fun fs p -> fs + (!! p)) Fileset.Empty
+        paths |> List.fold (fun fs p -> fs + (!! (PatternAst.escapePath p))) Fileset.Empty
 
     /// The description a block names (`project`), or a failure saying which operation needs it.
     let private projectOf (settings: string option) =
@@ -824,7 +832,7 @@ module Described =
         recipe {
             let path = projectOf settings.Project
             let! p = plan Description.CSharp path spec settings.TargetFramework settings.Out settings.Ref
-            let! files = expand p.Sources
+            let! files = expandSources p.ProjectDir p.Sources
             let s =
                 { settings with
                     Project = None
@@ -852,7 +860,7 @@ module Described =
             let isGenerated s = List.contains s generated
             let before = c.Sources |> List.takeWhile isGenerated
             let rest = c.Sources |> List.skip before.Length
-            let! files = expand (rest |> List.filter (isGenerated >> not))
+            let! files = expandSources c.Directory (rest |> List.filter (isGenerated >> not))
             return { c with Sources = before @ files @ (rest |> List.filter isGenerated) }
         }
 

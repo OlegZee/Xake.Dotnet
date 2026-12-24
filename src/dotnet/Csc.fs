@@ -756,7 +756,7 @@ module Csc =
                     | [] -> getTargetFile ()
             let (Filelist given) = settings.Ref |> toFileList options.ProjectRoot
             let! p = ProjectPlan.make Description.CSharp path settings.TargetFramework (Path.GetFileNameWithoutExtension outFile.Name) given
-            let filesOf (paths: string list) = paths |> List.fold (fun fs f -> fs + (!! f)) Fileset.Empty
+            let filesOf (paths: string list) = paths |> List.fold (fun fs f -> fs + (!! (PatternAst.escapePath f))) Fileset.Empty
             let doc = if p.Doc then [ "/doc:" + Path.ChangeExtension(File.getSysFileName outFile, ".xml").Replace('\\', '/') ] else []
             return
                 { settings with

@@ -89,6 +89,7 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Feature folders
 
+- `docs/features/mask-escapes/`: fixes after 5.1.0, not released; open: its `tracker.md` "Later" item.
 - `docs/features/fsc-toolset/`, `release-5.1.0/`, `trusted-publishing/`, `self-build-toolset/`: 5.1.0 and
   after it (2026-12-23). Open: the owner's questions in `fsc-toolset/brief.md`, the old API key on
   nuget.org (`trusted-publishing/`).
