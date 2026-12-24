@@ -144,6 +144,66 @@ module internal Impl =
             let (Filelist l) = Fileset (fo,fs) |> (toFileList pathRoot) in
             l |> List.map mapFile
 
+    /// Whether mask text holds a wildcard: `*`, `?`, or a class or braces not escaped with `\`.
+    let isWild (mask: string) =
+        let rec scan i =
+            if i >= mask.Length then false
+            else
+                match mask.[i] with
+                | '\\' -> scan (i + 2)
+                | '*' | '?' | '[' | '{' -> true
+                | _ -> scan (i + 1)
+        scan 0
+
+    let private includesWild (Fileset (_, elements)) =
+        elements |> List.exists (function Includes m -> isWild (Path.maskText m) | Excludes _ -> false)
+
+    /// The files of a fileset. One with a wildcard goes through `getFiles`, a dependency on the
+    /// fileset: a file added under the mask reruns the target. A list of names needs none.
+    let trackedFiles (fileset: Fileset) : Recipe<ExecContext, Filelist> =
+        recipe {
+            let! options = getCtxOptions ()
+            let! files =
+                if includesWild fileset then getFiles fileset
+                else recipe { return toFileList options.ProjectRoot fileset }
+            return files
+        }
+
+    /// Records the dependency of `trackedFiles` for resource filesets.
+    let trackResources (resources: ResourceFileset list) : Recipe<ExecContext, unit> =
+        recipe {
+            for (ResourceFileset (_, fileset)) in resources do
+                let! _ = trackedFiles fileset
+                ()
+        }
+
+    /// The masks of a source fileset as a lock keeps them (`Csc.SourceMasks`): absolute, in
+    /// order, an exclude with `!`. The folders a mask shares with the project root are written as
+    /// they are on disk (a lock puts `$(ProjectRoot)` there), the rest is mask text; a
+    /// description's masks have the same form. `[]` for a fileset without a wildcard, and for a
+    /// case-sensitive one, which a mask alone does not describe.
+    let sourceMasks (root: string) (Fileset (options, elements) as fileset) : string list =
+        if options.CaseSensitive || not (includesWild fileset) then [] else
+        let full (dir: string) = (Path.GetFullPath (if isEmpty dir then "." else dir)).Replace('\\', '/').TrimEnd '/'
+        let baseDir = PatternAst.escapePath (full (options.BaseDir |> Option.defaultValue root))
+        let isRooted (mask: string) = mask.StartsWith "/" || (mask.Length > 1 && mask.[1] = ':')
+        // `.` and `..` can only lead a mask (one after a wildcard is an error, XP012)
+        let rec under (dir: string) (mask: string) =
+            if mask.StartsWith "./" then under dir (mask.Substring 2)
+            elif mask.StartsWith "../" then
+                under (match dir.LastIndexOf '/' with i when i >= 0 -> dir.Substring (0, i) | _ -> dir) (mask.Substring 3)
+            else dir + "/" + mask
+        let rec real folders segments =
+            match folders, segments with
+            | (folder: string) :: fs, segment :: rest when PatternAst.escapePath folder = segment && not (List.isEmpty rest) -> folder :: real fs rest
+            | _ -> segments
+        let folders = (full root).Split '/' |> List.ofArray
+        let absolute mask =
+            (if isRooted mask then mask else under baseDir mask).Split '/' |> List.ofArray |> real folders |> String.concat "/"
+        elements |> List.map (function
+            | Includes m -> absolute (Path.maskText m)
+            | Excludes m -> "!" + absolute (Path.maskText m))
+
     /// Compiles a `.resx` to a `.resources` file: one body for both targets, `Resx.compile`
     /// (`ResxFormat`), which follows the .NET SDK's `GenerateResource` byte for byte -- strings,
     /// typed values, `ResXNullRef`, `ResXFileRef` (text in the named encoding, code pages

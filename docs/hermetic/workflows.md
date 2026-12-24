@@ -51,7 +51,7 @@ cache location.
 | present, the resolved settings match | compiles the **recorded** entry; the runner checks every recorded SHA-256 |
 | present, the settings differ | fails with the differences; nothing is written |
 
-"Match" is structural: sources, options, defines, reference and analyzer paths, compiler path
+"Match" is structural: sources (the masks of `src`, when it has any, not the files), options, defines, reference and analyzer paths, compiler path
 and version. Hashes are compared by the runner, against the files on disk, when the recorded
 entry is compiled.
 
@@ -108,18 +108,16 @@ do xakeScript {
    and the assembly is compiled **(run)**.
 2. Run it again with nothing changed. The target is skipped as up to date; the lock is not
    rewritten, not even its timestamp **(run)**.
-3. Add `src/Extra.cs` and touch a source so the target rebuilds. The build fails
-   **(run)**:
+3. Add `src/Extra.cs`. The target rebuilds with it, and the lock does not change: it holds the mask
+   `$(ProjectRoot)/src/*.cs`. Change a setting instead, for example `grefs`, and the build fails:
 
    ```
    [ERROR] 2> 'app': the resolved compilation differs from the lock 'locks/app.json':
-   + /private/tmp/xake-wf/src/Extra.cs
+   + Reference $(NuGetPackageRoot)/microsoft.netframework.referenceassemblies.net462/1.0.3/build/.NETFramework/v4.6.2/System.Xml.dll
    Update the lock deliberately: delete 'locks/app.json', or run the target that calls Lock.record "locks/app.json".
    ```
 
-   Exit code 2. Note that a new file matched by a glob does not by itself rerun the target (the
-   fileset is expanded, not tracked); the gate fires when the target rebuilds. `check-locks`
-   catches it at any time.
+   Exit code 2. `check-locks` catches it without building.
 4. Accept the change on purpose: `dotnet fsi build.fsx -- -- update-locks`, then `build`
    passes **(run)**. Review the lock diff in the same PR as the source change.
 5. `dotnet fsi build.fsx -- -- check-locks` compiles nothing and writes nothing. It fails with
@@ -779,7 +777,7 @@ What breaks offline:
 
 | Message | Cause | Action |
 |---|---|---|
-| `'<name>': the resolved compilation differs from the lock '<path>':` + diff lines | settings, files matched by a glob, the compiler or the SDK changed | review the diff; `update-locks` and commit, or revert the change |
+| `'<name>': the resolved compilation differs from the lock '<path>':` + diff lines | settings, a mask or a listed source, the compiler or the SDK changed | review the diff; `update-locks` and commit, or revert the change |
 | `<path> is stale:` (your `check-locks`) | the same, found without compiling | the same |
 | `Neither rule nor file is found for '<root>/locks/<x>.json'` | the lock is not committed, or the path is wrong | record it locally (`build` or `update-locks`) and commit it |
 | `'<name>': the lock '<path>' is not there. Under CI a lock is never recorded: ...` | the build runs under CI (`-d CI=on`, or `var "CI" [Env "CI"]` and the runner's `CI`) and the lock is not committed | record the lock on a developer machine (`update-locks` or a first build) and commit it; `-d CI=off` forces the developer behaviour |

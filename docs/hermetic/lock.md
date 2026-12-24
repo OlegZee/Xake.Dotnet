@@ -58,7 +58,7 @@ open Xake.Hermetic.Dotnet
 | `Lock.build path c` / `buildWith Lock.Options path c` | recipe | build a `Lock.Compilation` gated by the lock at `path`; a missing lock is recorded, or fails under CI |
 | `Lock.record path c` | recipe | hash `c` (a `Lock.Compilation`) and (over)write the lock at `path`, compile nothing |
 | `Lock.verify path c` | recipe | the diff between the lock at `path` and `c`, write and compile nothing; a missing lock fails |
-| `csc { ...; lock "path" }` | operation | `Lock.build` as an operation of a `csc {}` block; only `nofetch` may follow |
+| `csc { ...; lock "path" }` | operation | `Lock.build` as an operation of a `csc {}` block; only `nofetch` may follow. A `src` with a wildcard is kept as masks ([Source masks](#source-masks-of-a-block)) |
 | `fsc { ...; lock "path" }` | operation | the same for an `fsc {}` block |
 | `csc`/`fsc { ...; project "path"; config "Release"; packages p; lock "path" }` | operation | a compilation from a project description, gated the same way; a C# lock keeps the description's masks in `Sources` (an exclude as `!$(ProjectRoot)/...`), expanded when compiled ([../csc-syntax.md](../csc-syntax.md#from-a-project-description-in-xakehermeticdotnet-project-config-packages)). No format change: `Sources` entries are strings the reader takes as written |
 | `Described.restore d framework` | recipe | a description's packages through an msbuild restore: compile assets, the graph for `Entry.Packages`, the packages' `frameworkAssemblies` (`FrameworkReferences`, referenced by name on .NET Framework) |
@@ -963,7 +963,8 @@ in 0.1). An F# entry:
 - `Options` are fsc's own spelling (`-o:`, `--optimize+`), exactly as msbuild or `Fsc.ofSettings`
   gave them; the markers are `@Sources`, `@References` (one `-r:path` per reference) and
   `@Defines` (one `--define:X` per symbol). There is no `@Analyzers`: fsc has no analyzers.
-- `Sources` are in compile order, which for F# is semantic.
+- `Sources` are in compile order, which for F# is semantic. A block whose `src` has a wildcard leaves the
+  order to the fileset, and its lock holds the masks.
 - `Analyzers` is always written, empty, exactly as for a C# entry without analyzers; an F#
   entry that lists one is refused when read.
 - `FSharp.Core` is an ordinary reference, hashed like any other.
@@ -1404,7 +1405,8 @@ lives in its own `Json` module.
   - `Options` -- every argument that is not a source, a reference, an analyzer or a define, in
     msbuild's order, with the four **section markers** in place (below)
   - `Defines` -- the `/define:` symbols, split on `;`
-  - `Sources` -- the source files, absolute
+  - `Sources` -- the source files, absolute; for a block whose `src` has a wildcard, its masks
+    ([Source masks](#source-masks-of-a-block))
   - `Generated` -- msbuild-written *text* compiler inputs, by path, with content (assembly
     attributes, the derived `.editorconfig`, SourceLink's `sourcelink.json` -- `sourcelink` is
     one of `CscArgs.inputSwitches` since it names a file the compiler reads); a compiled
@@ -1747,8 +1749,8 @@ On a developer machine:
 2. **The next builds compile the lock.** The settings still match it, so the *recorded* entry is
    compiled and the lock file is not touched. Its hashes gate the build: a reference swapped on
    disk after recording fails the hash check, although the settings did not move.
-3. **Drift fails the build.** When the settings move away from the lock (a source added, an
-   option changed, another reference), the build fails with the differences and the two ways to
+3. **Drift fails the build.** When the settings move away from the lock (another mask, a
+   source added to a list, an option changed, another reference), the build fails with the differences and the two ways to
    update:
 
    ```
@@ -1790,6 +1792,45 @@ computed", not "zero bytes". So `Lock.diff recorded resolved` reports what the s
 filesets say: sources, options, defines, reference/analyzer paths, the compiler path. The
 printed lines are `Lock.diffText roots`, the same diff with every path tokenized against the
 roots the lock is written with; `Lock.diff` itself keeps the expanded paths.
+
+### Source masks of a block
+
+`src !!"src/**/*.cs" -- "src/obj/**/*"` is recorded as it is written, in the form the lock of a
+description has: absolute, in order, an exclude with `!`:
+
+```json
+"Sources": [ "$(ProjectRoot)/src/**/*.cs", "!$(ProjectRoot)/src/obj/**/*" ]
+```
+
+- **When.** At least one include has a wildcard; files named beside it are lines of the same list. A
+  list of files without a wildcard is recorded as files, and so is a `casesensitive` fileset.
+- **Translation.** Joined filesets, a `basedir`, `../` and absolute masks all become absolute masks. The
+  project root's own path is a name even when it holds `(` or `[`; escapes in a mask (`\(`) are kept.
+- **Comparison.** Masks with masks: a file added, renamed or removed under a mask is no difference,
+  another mask is. A lock that holds files (5.1 and older) is compared by the files, as before, until
+  `update-locks`.
+- **Compilation.** The recorded entry with the files the block has just read through the masks, in the
+  fileset's order. `Lock.compile` of a lock on its own reads the masks from the lock.
+- **In the API.** `Csc.SourceMasks` / `Fsc.SourceMasks` carry them from `resolve` to `Lock.record`,
+  `Lock.verify` and `Lock.build`; `Sources` are always files there.
+
+### What a locked compile depends on
+
+Recorded by the engine, so that a change reruns the target:
+
+| Dependency | Since |
+|---|---|
+| the lock file; also for the build that has just recorded it | the latter after 5.1 |
+| every file the command line names: sources, references, resources, key file, compiler | |
+| the masks of `src` and `resources` (`getFiles`), with or without a lock | after 5.1 |
+| the script variables read: `CSC_TOOLSET`, `NUGET_PACKAGES`, `HERMETIC`, ... | |
+
+Not recorded: the masks of `ref` (a new file under one shows when the target reruns; then it is a
+drift, every reference being hashed), and `global.json` with the SDK it selects (another SDK shows when
+the target reruns, or when the recorded compiler's file changes).
+
+A file added under a `resources` mask reruns the compile and is then a drift: resources are switches of the
+command line, recorded by file.
 
 **Updating.**
 

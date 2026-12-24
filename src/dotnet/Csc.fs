@@ -297,6 +297,10 @@ type Csc = {
     Defines: string list
     /// Source files, absolute
     Sources: string list
+    /// The masks `Sources` was read from (`src` with a wildcard): absolute, in order, an exclude
+    /// with `!`. A lock keeps them in place of the files. `[]` when the sources are a list, or
+    /// come from anywhere but a `src` fileset. Not a part of the command line.
+    SourceMasks: string list
     /// Inputs generated ahead of the compile (assembly attributes, the editorconfig msbuild
     /// derives from properties), by path, with their content; `Csc.run` writes each back
     /// when it is missing or differs
@@ -411,6 +415,7 @@ module Csc =
           Options = List.ofSeq options
           Defines = List.ofSeq defines
           Sources = List.ofSeq sources
+          SourceMasks = []
           Generated = []
           Resources = []
           RuntimeConfig = None
@@ -453,6 +458,8 @@ module Csc =
         { c with
             Options = c.Options |> List.map (fun o -> if isMarker o then o else CscArgs.parse o |> CscArgs.mapPaths f |> CscArgs.format)
             Sources = c.Sources |> List.map f
+            // masks are no paths: they stay only while the files they name do
+            SourceMasks = (if c.Sources |> List.map f = c.Sources then c.SourceMasks else [])
             Generated = c.Generated |> List.map (fun (path, content) -> f path, content)
             Resources = c.Resources |> List.map (fun (resx, resources) -> f resx, f resources)
             RuntimeConfig = c.RuntimeConfig |> Option.map f
@@ -579,7 +586,6 @@ module Csc =
     let private composeSettings (settings: CscSettingsType) : Recipe<ExecContext, Csc> =
         recipe {
             let! options = getCtxOptions()
-            let getFiles = toFileList options.ProjectRoot
 
             // the rule's targets: the output (the first that is not a runtimeconfig) and a
             // `.runtimeconfig.json` the rule may declare next to it
@@ -602,6 +608,7 @@ module Csc =
             // project -- `run`'s resource step compiles it on every run (written when it
             // changes) and `needFiles` the resx itself, so the engine (not this recipe) decides
             // when a resx edit reruns the compile.
+            do! Impl.trackResources settings.Resources
             let resNames = settings.Resources |> List.collect (Impl.collectResInfo options.ProjectRoot)
             // a `.restext` (text resources) is a resx for msbuild too (`ResxFormat.readText`)
             let isResx (_, file: File) = let name = File.getFileName file in Impl.endsWith ".resx" name || Impl.endsWith ".restext" name
@@ -621,8 +628,8 @@ module Csc =
                 @ (resxResources |> List.map (fun (manifestName, _, resourcesPath) -> manifestName, resourcesPath))
             let resources = resxResources |> List.map (fun (_, resx, resourcesPath) -> resx, resourcesPath)
 
-            let (Filelist src)  = settings.Src |> getFiles
-            let (Filelist refs) = settings.Ref |> getFiles
+            let! (Filelist src) = Impl.trackedFiles settings.Src
+            let (Filelist refs) = settings.Ref |> toFileList options.ProjectRoot
 
             // no `needFiles` here: `resolve` only describes the compilation. `run` needs
             // everything the command line reads (`CscArgs.inputs`: sources, references,
@@ -714,6 +721,7 @@ module Csc =
                     Name = Path.GetFileNameWithoutExtension outFile.Name
                     Framework = (match targetFramework with null -> "" | fwk -> fwk)
                     Directory = options.ProjectRoot
+                    SourceMasks = Impl.sourceMasks options.ProjectRoot settings.Src
                     Resources = resources
                     RuntimeConfig = runtimeConfig
                     Dependencies =

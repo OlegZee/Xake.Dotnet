@@ -8,8 +8,23 @@ for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
 
 ## Unreleased
 
+### Source masks in the locks of `csc` and `fsc` blocks
+
+- **`csc { src !!"src/*.cs"; lock }`, and `fsc` the same, record the mask**, as the lock of a project
+  does, not the files it named that day. A file added, renamed or removed under it is compiled and
+  leaves the lock alone; it used to make the lock stale. Another mask in the script is a drift.
+- Existing locks work as they did (compared by the files) until they are recorded again
+  (`update-locks`): `Sources` then changes once. An older `Xake.Dotnet` does not match a lock with masks.
+- **What is given up:** a new source file no longer shows in the lock's diff, and CI does not stop on it.
+- `Csc` and `Fsc` have a new field, `SourceMasks` (after `Sources`): a script that builds the whole record by
+  hand adds `SourceMasks = []`; `{ c with ... }` is unaffected.
+
 ### Fixes
 
+- **A file added under a mask of `src` or `resources` reruns the compile**, with or without a lock.
+  `csc` and `fsc` recorded the files they found but not the mask, so the target looked up to date.
+- **The build that records a lock depends on it.** Editing or deleting the lock after that build
+  did nothing until something else changed.
 - **Braces and classes in the `sources` of a C# description with a lock** (`csc { project; lock }`,
   `Locks.compile`): `src/{a,b}/*.cs` was read as a folder named `{a,b}`, found nothing, and the build
   passed with an empty assembly. They are wildcards there as they are without a lock.

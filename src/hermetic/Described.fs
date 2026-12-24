@@ -536,39 +536,8 @@ module Described =
             }
         visitAll [ d.Name ] d.ProjectRefs []
 
-    /// <summary>
-    /// The fileset absolute C# source masks name (`expand`), `None` without an include. The masks
-    /// are Xake masks with `/` (D45: reserved characters of real paths escaped); the base is the
-    /// leading wildcard-free folder of the first include, as a real path, and every mask is
-    /// made relative to it (the relative folder escaped again).
-    /// </summary>
-    let internal filesetOf (masks: string list) : Fileset option =
-        let split (mask: string) =
-            let isExclude = mask.StartsWith "!"
-            isExclude, (if isExclude then mask.Substring 1 else mask)
-        let entries = masks |> List.map split
-        match entries |> List.tryFind (fst >> not) with
-        | None -> None
-        | Some (_, first) ->
-            let baseDir =
-                match MaskText.splitFixed first with
-                | dir, "" -> normal (Path.GetDirectoryName dir)
-                | dir, _ -> dir
-            let relative (mask: string) =
-                let dir, rest = MaskText.splitFixed mask
-                let rel =
-                    if dir = baseDir then "."
-                    elif dir.StartsWith (baseDir + "/") then dir.Substring (baseDir.Length + 1)
-                    else
-                        System.Uri.UnescapeDataString (
-                            (System.Uri (baseDir.TrimEnd '/' + "/")).MakeRelativeUri(System.Uri dir).ToString ())
-                match rel, rest with
-                | ".", r -> r
-                | r, "" -> MaskText.ofPath r
-                | r, rest -> MaskText.ofPath r + "/" + rest
-            entries |> List.fold (fun (fs: Fileset) (isExclude, mask) ->
-                if isExclude then fs - relative mask else fs + relative mask) (Fileset.(~+) baseDir)
-            |> Some
+    /// `MaskText.filesetOf`.
+    let internal filesetOf (masks: string list) : Fileset option = MaskText.filesetOf masks
 
     /// <summary>
     /// The files absolute C# source masks name, read through `getFiles` so that the target
@@ -592,9 +561,7 @@ module Described =
     /// they start with the real path of the project folder `dir`, or of a folder above it, whose
     /// `(`, `[` or `{` are characters of a name (`MaskText.escapeShared`).
     let private expandSources (dir: string) (masks: string list) : Recipe<ExecContext, string list> =
-        masks |> List.map (fun m ->
-            if m.StartsWith "!" then "!" + MaskText.escapeShared dir (m.Substring 1) else MaskText.escapeShared dir m)
-        |> expand
+        MaskText.ofSources dir masks |> expand
 
     /// The generated folder of a described compilation: `obj/xake/<key>/<framework>[/<config>]`
     /// under the build's project root (`ProjectPlan.generatedKey`).
@@ -846,7 +813,7 @@ module Described =
                     CommandArgs = settings.CommandArgs @ p.Args @ (p.Doc |> Option.map ((+) "/doc:") |> Option.toList) }
             let! c = Csc.ofSettings s
             let generated = p.Attributes |> Option.toList
-            return { c with Sources = (generated |> List.map fst) @ p.Sources; Generated = generated @ c.Generated
+            return { c with Sources = (generated |> List.map fst) @ p.Sources; SourceMasks = []; Generated = generated @ c.Generated
                             Resources = c.Resources @ p.Resx; Directory = p.ProjectDir }
         }
 

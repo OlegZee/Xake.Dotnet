@@ -1,6 +1,6 @@
 # Brief: masks in the locks of plain `csc` / `fsc` blocks
 
-Status: proposal, 2026-12-25; the decisions below are the owner's to make.
+Status: decided and implemented, 2026-12-25.
 
 ## Problem
 
@@ -28,10 +28,12 @@ change of the mask itself is still a drift.
 ## Design
 
 **1. Tracking.** `ofSettings` reads `src` through `getFiles`. This fixes the case without a lock too,
-and can go first as a PR of its own.
+and lands in the same PR (owner).
 
 **2. `SourceMasks: string list`, a new field of `Csc` and `Fsc`,** filled by `ofSettings` from the `src`
-fileset: absolute masks in the order of the script, an exclude with `!`. Empty when no include has a
+fileset: absolute masks in the order of the script, an exclude with `!`. The folders shared with the
+project root are its real path, the rest is mask text (escapes kept), whether the script wrote a relative
+mask, a `basedir`, or an absolute mask. Empty when no include has a
 wildcard. `Sources` keeps the files, in today's order, so the compiler's command line does not
 change. Because the masks travel with the resolved record, `resolve` followed by `Lock.record`,
 `Lock.build` or `Lock.verify` works without a new API.
@@ -43,8 +45,8 @@ change. Because the masks travel with the resolved record, `resolve` followed by
 "Sources": [ "$(ProjectRoot)/src/**/*.cs", "!$(ProjectRoot)/src/obj/**/*" ]
 ```
 
-An explicit list of files is written as today. An escape in a mask (`\(`) must survive the lock: the
-open item of `docs/features/mask-escapes/` is done here.
+An explicit list of files is written as today. An escape in a block's mask (`\(`) survives the lock; the
+one in a description's mask stays open (`docs/features/mask-escapes/`).
 
 **4. Comparison** (`Lock.buildWith`, `verify`): the lock's `Sources` must equal the block's masks, or,
 for a lock recorded earlier, its files. Neither side has to guess whether a line is a mask.
@@ -76,11 +78,18 @@ compiler and the options are gated as before.
 - `Project.import`: `Import.record` is its replacement and keeps masks.
 - A `casesensitive` fileset: stays a list of files.
 
-## Decisions for the owner
+## Decisions (owner, 2026-12-25)
 
-1. Masks by default when a lock is recorded (proposed), or only on request, by an operation in the block?
-2. Decided 2026-12-25: masks inside `Sources`, as the locks of project files have them.
-3. The tracking fix (step 1) as a separate PR first (proposed), or together?
+1. Masks always, whenever a lock is recorded.
+2. Masks inside `Sources`, as the locks of project files have them.
+3. The tracking fix in the same PR, with a look at the other dependencies (below).
+
+## Dependencies, as found
+
+Missing and fixed: the masks of `src` and `resources`; the lock, for the build that records it. Missing and
+left: the masks of `ref` (a mask such as `out/*.dll` names the outputs of other rules, the target's own
+included, so tracking it could make builds rerun or reference themselves); `global.json` and the SDK it
+selects.
 
 ## Tests
 

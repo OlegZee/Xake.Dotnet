@@ -159,6 +159,9 @@ type Fsc = {
     Defines: string list
     /// Source files, absolute, in compile order
     Sources: string list
+    /// The masks `Sources` was read from, as `Csc.SourceMasks`; `[]` for a list of files, whose
+    /// order is the script's
+    SourceMasks: string list
     /// Inputs generated ahead of the compile, by path, with their content; the runner writes
     /// each back when it is missing or differs
     Generated: (string * string) list
@@ -217,6 +220,7 @@ module Fsc =
           Fsc.Options = List.ofSeq options
           Fsc.Defines = List.ofSeq defines
           Fsc.Sources = List.ofSeq sources
+          Fsc.SourceMasks = []
           Fsc.Generated = []
           Fsc.Resources = []
           Fsc.RuntimeConfig = None
@@ -251,6 +255,7 @@ module Fsc =
         { c with
             Fsc.Options = c.Options |> List.map (fun o -> if isMarker o then o else FscArgs.parse o |> FscArgs.mapPaths f |> FscArgs.format)
             Fsc.Sources = c.Sources |> List.map f
+            Fsc.SourceMasks = (if c.Sources |> List.map f = c.Sources then c.SourceMasks else [])
             Fsc.Generated = c.Generated |> List.map (fun (path, content) -> f path, content)
             Fsc.Resources = c.Resources |> List.map (fun (resx, resources) -> f resx, f resources)
             Fsc.RuntimeConfig = c.RuntimeConfig |> Option.map f
@@ -358,7 +363,6 @@ module Fsc =
     let private composeSettings (settings: FscSettingsType) : Recipe<ExecContext, Fsc> =
         recipe {
             let! options = getCtxOptions()
-            let getFiles = toFileList options.ProjectRoot
 
             // the output is the first of the rule's targets that is not a runtimeconfig, as
             // for csc
@@ -372,6 +376,7 @@ module Fsc =
                     | file :: _ -> recipe.Return file
                     | [] -> getTargetFile()
 
+            do! Impl.trackResources settings.Resources
             let resNames = settings.Resources |> List.collect (Impl.collectResInfo options.ProjectRoot)
             let isResx (_, file: File) = file |> File.getFileName |> Impl.endsWith ".resx"
             let resxEntries, plainEntries = resNames |> List.partition isResx
@@ -390,8 +395,8 @@ module Fsc =
                 @ (resxResources |> List.map (fun (manifestName, _, resourcesPath) -> manifestName, resourcesPath))
             let resources = resxResources |> List.map (fun (_, resx, resourcesPath) -> resx, resourcesPath)
 
-            let (Filelist src)  = settings.Src |> getFiles
-            let (Filelist refs) = settings.Ref |> getFiles
+            let! (Filelist src) = Impl.trackedFiles settings.Src
+            let (Filelist refs) = settings.Ref |> toFileList options.ProjectRoot
 
             let! targetFramework, fwkInfo = Csc.frameworkFor settings.TargetFramework
             match DotNetFwk.sdkProbeWarning options.ProjectRoot with
@@ -531,6 +536,7 @@ module Fsc =
                     Fsc.Name = assemblyName
                     Fsc.Framework = targetFramework
                     Fsc.Directory = options.ProjectRoot
+                    Fsc.SourceMasks = Impl.sourceMasks options.ProjectRoot settings.Src
                     Fsc.Resources = resources
                     Fsc.RuntimeConfig = runtimeConfig
                     Fsc.Dependencies =
