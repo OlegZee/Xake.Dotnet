@@ -73,6 +73,44 @@ type ``Described compilation``() =
         let e = Assert.Throws<exn>(fun () -> Described.preset Description.FSharp "Staging" |> ignore)
         Assert.That(e.Message, Does.Contain "only Debug and Release")
 
+    /// The masks of a description, in a checkout whose path holds reserved characters: braces and
+    /// classes are wildcards with a lock as without one, the folder's own `(x86)[1]` is a name.
+    [<TestCase("plain"); TestCase("Foo (x86)[1]"); Category("Integration")>]
+    member x.``braces and classes in sources, under any project root``(folder: string) =
+        let root = Path.GetFullPath ("masks" </> folder)
+        if Directory.Exists root then Directory.Delete (root, true)
+        let write (file: string) (text: string) =
+            Directory.CreateDirectory (Path.GetDirectoryName (root </> file)) |> ignore
+            File.WriteAllText (root </> file, text)
+        for n in [ "a"; "b"; "c"; "d1"; "d2"; "d3" ] do
+            write (sprintf "src/%s/%s.cs" n n) (sprintf "public class %s {}\n" (n.ToUpper ()))
+        write "shared/S.cs" "public class S {}\n"
+        write "cs/xake.project.json" """{ "name": "P", "project": "P.csproj", "language": "csharp", "kind": "library", "frameworks": ["netstandard2.0"], "sources": ["../src/{a,b}/*.cs", "../src/d[12]/*.cs", "!../src/{b,x}/*.cs", "../shared/S.cs"] }"""
+        write "fs/L.fs" "module L\nlet x = 1\n"
+        write "fs/xake.project.json" """{ "name": "L", "project": "L.fsproj", "language": "fsharp", "kind": "library", "frameworks": ["netstandard2.0"], "sources": ["L.fs"] }"""
+        let run (label: string) =
+            xake {x.TestOptions with ProjectRoot = root; DbFileName = root </> ".xake"; FileLog = root </> (label + ".log"); ThrowOnError = true; ScriptVars = [ "CI", "off" ]; FileLogLevel = Loud} {
+                want [ "out/core/P.dll"; "out/lock/P.dll"; "out/core/L.dll"; "out/lock/L.dll" ]
+                rules [
+                    "out/core/P.dll" ..> csc { targetfwk "netstandard2.0"; grefs [ "netstandard.dll" ]; project "cs/xake.project.json" }
+                    "out/lock/P.dll" ..> csc { targetfwk "netstandard2.0"; project "cs/xake.project.json"; lock "locks/P.json" }
+                    "out/core/L.dll" ..> fsc { targetfwk "netstandard2.0"; project "fs/xake.project.json" }
+                    "out/lock/L.dll" ..> fsc { targetfwk "netstandard2.0"; project "fs/xake.project.json"; lock "locks/L.json" }
+                ]
+            }
+        let classes (path: string) = typeNames (root </> path) |> List.filter (fun t -> t.Length <= 2) |> List.sort
+        run "record"
+        for path in [ "out/core/P.dll"; "out/lock/P.dll" ] do
+            Assert.That(classes path, Is.EqualTo [ "A"; "D1"; "D2"; "S" ], path)
+        for path in [ "out/core/L.dll"; "out/lock/L.dll" ] do Assert.That(classes path, Does.Contain "L", path)
+        // the lock keeps the masks, so a file added under one is compiled without a new lock
+        let text = File.ReadAllText (root </> "locks/P.json")
+        Assert.That(text, Does.Contain "$(ProjectRoot)/src/{a,b}/*.cs")
+        write "src/a/a2.cs" "public class A2 {}\n"
+        run "added"
+        Assert.That(classes "out/lock/P.dll", Is.EqualTo [ "A"; "A2"; "D1"; "D2"; "S" ])
+        Assert.That(File.ReadAllText (root </> "locks/P.json"), Is.EqualTo text)
+
     [<Test>]
     member x.``the restore project references the packages as declared``() =
         let text =

@@ -37,7 +37,16 @@ module internal MaskText =
             sb.ToString ()
         else text
 
-    let private isWild (segment: string) = segment.Contains "*" || segment.Contains "?"
+    /// Whether a mask segment is a pattern: `*`, `?`, or a class or braces not escaped with `\`.
+    let private isWild (segment: string) =
+        let rec scan i =
+            if i >= segment.Length then false
+            else
+                match segment.[i] with
+                | '\\' -> scan (i + 2)
+                | '*' | '?' | '[' | '{' -> true
+                | _ -> scan (i + 1)
+        scan 0
 
     /// A mask split into its leading wildcard-free folder, as a real path (escapes resolved), and
     /// the rest from the first wildcard segment on, as mask text (`""` for a literal mask).
@@ -48,6 +57,17 @@ module internal MaskText =
 
     /// A real path relative or absolute, with `/`, as mask text naming it (`PatternAst.escapePath`).
     let ofPath (path: string) = Xake.PatternAst.escapePath path
+
+    /// An absolute mask whose leading folders may be real names, not mask text (a described
+    /// compilation's `Sources`: the project folder as it is on disk, then the description's mask):
+    /// the folders it shares with the real path `dir` escaped, the rest kept.
+    let escapeShared (dir: string) (mask: string) =
+        let folders = (dir.Replace ('\\', '/')).TrimEnd('/').Split '/' |> List.ofArray
+        let rec escape folders segments =
+            match folders, segments with
+            | f :: fs, s :: rest when f = s && not (List.isEmpty rest) -> ofPath s :: escape fs rest
+            | _ -> segments
+        mask.Split '/' |> List.ofArray |> escape folders |> String.concat "/"
 
     /// A mask relative to the folder `dir` (a real path) as an absolute mask: its wildcard-free
     /// part resolved against `dir` (`Path.GetFullPath`, `/`) and escaped, the rest kept.

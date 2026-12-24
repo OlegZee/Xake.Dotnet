@@ -511,15 +511,15 @@ type ``Building from Xake-generated locks``() =
 
     /// A project outside the project root, its mask starting with the script's root:
     /// `$(SiblingRoot)/P/**`.
-    [<Test; Category("Integration")>]
-    member x.``a version mask may start with a script root``() =
-        let roots = [ "$(SiblingRoot)", "../Sibling" ]
+    [<TestCase("Sibling"); TestCase("Sib (x86)[1]"); Category("Integration")>]
+    member x.``a version mask may start with a script root``(sibling: string) =
+        let roots = [ "$(SiblingRoot)", "../" + sibling ]
         let root = Path.GetFullPath ("sibmask" </> "root")
         if Directory.Exists "sibmask" then Directory.Delete ("sibmask", true)
-        for dir in [ root </> "desc" </> "P"; "sibmask" </> "Sibling" </> "P" ] do Directory.CreateDirectory dir |> ignore
-        File.WriteAllText ("sibmask/Sibling/P/A.cs", "namespace P { public class A {} }\n")
+        for dir in [ root </> "desc" </> "P"; "sibmask" </> sibling </> "P" ] do Directory.CreateDirectory dir |> ignore
+        File.WriteAllText ("sibmask" </> sibling </> "P/A.cs", "namespace P { public class A {} }\n")
         let d : Description.Project =
-            { Schema = None; Name = "P"; Project = "../../../Sibling/P/P.csproj"; AssemblyName = None; RootNamespace = None
+            { Schema = None; Name = "P"; Project = "../../../" + sibling + "/P/P.csproj"; AssemblyName = None; RootNamespace = None
               Language = Description.CSharp; Kind = Description.Library; Frameworks = [ "netstandard2.0" ]
               Sources = [ "**/*.cs"; "!obj/**/*"; "!bin/**/*" ]; Resources = []; Defines = []; References = []; FrameworkReferences = []; ProjectRefs = []; Packages = []
               Options = Description.Options.Default; InternalsVisibleTo = []; AssemblyAttributes = []; ByFramework = []; Package = None }
@@ -558,7 +558,7 @@ type ``Building from Xake-generated locks``() =
         // no mask matches: the message shows a mask with a root by its expansion too, to compare
         // with the project's (absolute) path; the masks are no dependency, so from clean outputs
         Directory.Delete (root </> "out", true)
-        let sibling = (Path.GetFullPath "sibmask/Sibling").Replace ('\\', '/')
+        let sibling = (Path.GetFullPath ("sibmask" </> sibling)).Replace ('\\', '/')
         let e = Assert.Throws<XakeException>(fun () ->
             build "build-nomask" { Locks.Settings.Default with Roots = roots; VersionSuffixes = [ "$(SiblingRoot)/Q/**", recipe { return "q.1" } ] } |> ignore)
         Assert.That(e.Data0, Does.Contain (sprintf "matches '%s/P/%s'" sibling Description.FileName))
