@@ -102,10 +102,14 @@ let isTestSummary (line: string) =
     let l = line.TrimStart()
     l.StartsWith "Passed!" || l.StartsWith "Failed!" || l.StartsWith "Skipped!" || l.StartsWith "Failed "
 
+/// One test project's build at a time.
+let private testBuilds = Resource.newResource "test-build" 1
+
 /// The test rules. The test projects are restored once, one after another (`test-restore`: they
 /// share `src/dotnet`, and two restores of it at once race on its `project.assets.json`), then
-/// built by msbuild without a restore (`buildArgs` are added to both), each job runs `dotnet test
-/// --no-build` with `testExtra` before its own arguments.
+/// built by msbuild without a restore (`buildArgs` are added to both), one at a time too (`testBuilds`):
+/// each builds `src/dotnet` into the same `obj/`, and one looked for the pdb the other was writing
+/// (MSB3030). Each job runs `dotnet test --no-build` with `testExtra` before its own arguments.
 let testRules (buildArgs: Recipe<ExecContext, string list>) (testExtra: string list) (filter: OptionalVar<string>) = [
     "test" <== TestJob.For [ for j in testJobs -> j.Key ]
     "test-restore" => recipe {
@@ -120,11 +124,12 @@ let testRules (buildArgs: Recipe<ExecContext, string list>) (testExtra: string l
     TestBuild.Rule <| fun project -> recipe {
         let! extra = buildArgs
         do! need [ "test-restore" ]
-        do! sh $"dotnet build {TestSrc.Format project} -c Release --no-restore" {
-            args extra
-            logprefix $"[test-build {project}]"
-            stdoutlevel (fun l -> if l.Contains ": error " then Level.Error else Level.Info)
-            failonerror }
+        do! withResource testBuilds 1 (recipe {
+            do! sh $"dotnet build {TestSrc.Format project} -c Release --no-restore" {
+                args extra
+                logprefix $"[test-build {project}]"
+                stdoutlevel (fun l -> if l.Contains ": error " then Level.Error else Level.Info)
+                failonerror } })
     }
     TestJob.Rule <| fun m -> recipe {
         let job = testJobs |> List.find (fun j -> j.Key = m)
