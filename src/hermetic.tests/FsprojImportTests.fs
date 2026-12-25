@@ -21,10 +21,11 @@ type ``Project import of an fsproj``() =
     inherit XakeTestBase("fsproj-import")
 
     /// Runs `dotnet <args>` in `workDir`, failing with both streams on a non-zero exit.
-    let runDotnet (workDir: string) (args: string list) =
+    let runDotnet (packages: string) (workDir: string) (args: string list) =
         let psi = ProcessStartInfo ("dotnet")
         // no msbuild node left holding the redirected output (ReadToEnd would wait for it)
         psi.Environment.["MSBUILDDISABLENODEREUSE"] <- "1"
+        psi.Environment.["NUGET_PACKAGES"] <- packages
         psi.WorkingDirectory <- workDir
         psi.RedirectStandardOutput <- true
         psi.RedirectStandardError <- true
@@ -77,9 +78,10 @@ type ``Project import of an fsproj``() =
         File.WriteAllText (appDir </> "Program.fs", "module Program\nlet message () = Greeting.greet Core.Names.World\n")
 
         // the baseline: `dotnet build` into the intermediate directory the import uses
-        // (`obj/xake/<framework>/`), so every path compiled into the outputs is the same
+        // (`obj/xake/<framework>/`), so every path compiled into the outputs is the same; with the
+        // import's packages: its package folder, and `FSharp.Core` from the feed, not the SDK's own copy
         let intermediate = sprintf "obj/xake/%s/" framework
-        runDotnet appDir [ "build"; "App.fsproj"; "-c"; "Release"; "-p:NuGetAudit=false"; "-p:IntermediateOutputPath=" + intermediate ]
+        runDotnet x.PackageRoot appDir [ "build"; "App.fsproj"; "-c"; "Release"; "-p:NuGetAudit=false"; "-p:DisableImplicitLibraryPacksFolder=true"; "-p:IntermediateOutputPath=" + intermediate ]
         let appDll, coreDll = appDir </> intermediate </> "App.dll", coreDir </> intermediate </> "Core.dll"
         let baselineDir = dir </> "baseline"
         Directory.CreateDirectory baselineDir |> ignore
@@ -99,7 +101,7 @@ type ``Project import of an fsproj``() =
             ]
         }
 
-        let lock = Lock.read (Roots.builtin dir) lockFile
+        let lock = Lock.read (Roots.make dir (Roots.packageRootOverride x.PackageRoot)) lockFile
         let core, app = Lock.entryFor framework "Core" lock, Lock.entryFor framework "App" lock
         Assert.That(core.Dependencies.Compiler.Tool, Is.EqualTo "csc")
         Assert.That(File.ReadAllText lockFile, Does.Contain "\"Tool\": \"fsc\"")

@@ -251,19 +251,19 @@ type ``Recorded lock identities``() =
         let options = { Import.RecordOptions.Default with Properties = [ "Brand", "Globex" ]; NetFxReferenceAssemblies = Import.NetFxReferenceAssemblies.Installed }
         Assert.That(Import.RecordOptions.Default.PacksFrom, Is.EqualTo Import.NuGet)
         let globals = Import.recordGlobals "/r/proj" options
-        Assert.That(globals, Is.EqualTo [ "NuGetAudit", "false"; "NetCoreTargetingPackRoot", "/r/proj/obj/xake/no-installed-packs"; "Brand", "Globex" ])
+        Assert.That(globals, Is.EqualTo [ "NuGetAudit", "false"; "DisableImplicitLibraryPacksFolder", "true"; "NetCoreTargetingPackRoot", "/r/proj/obj/xake/no-installed-packs"; "Brand", "Globex" ])
         Assert.That(Import.recordGlobals "/r/proj/" options, Is.EqualTo globals)
-        Assert.That(Import.recordGlobals "/r/proj" { options with PacksFrom = Import.Installed }, Is.EqualTo [ "NuGetAudit", "false"; "Brand", "Globex" ])
+        Assert.That(Import.recordGlobals "/r/proj" { options with PacksFrom = Import.Installed }, Is.EqualTo [ "NuGetAudit", "false"; "DisableImplicitLibraryPacksFolder", "true"; "Brand", "Globex" ])
         // the script's own value wins
         let own = { options with Properties = [ "netcoretargetingpackroot", "/opt/packs" ] }
-        Assert.That(Import.recordGlobals "/r/proj" own, Is.EqualTo [ "NuGetAudit", "false"; "netcoretargetingpackroot", "/opt/packs" ])
+        Assert.That(Import.recordGlobals "/r/proj" own, Is.EqualTo [ "NuGetAudit", "false"; "DisableImplicitLibraryPacksFolder", "true"; "netcoretargetingpackroot", "/opt/packs" ])
 
     [<Test>]
     member x.``netfx reference assemblies from the package by default: version, root hidden; Installed passes none``() =
         let options = { Import.RecordOptions.Default with PacksFrom = Import.Installed; Properties = [ "Brand", "Globex" ] }
         Assert.That(options.NetFxReferenceAssemblies, Is.EqualTo Import.NetFxReferenceAssemblies.Package)
         Assert.That(Import.recordGlobals "/r/proj/" options,
-                    Is.EqualTo [ "NuGetAudit", "false"
+                    Is.EqualTo [ "NuGetAudit", "false"; "DisableImplicitLibraryPacksFolder", "true"
                                  "AutomaticallyUseReferenceAssemblyPackages", "true"
                                  "MicrosoftNETFrameworkReferenceAssembliesLatestPackageVersion", "1.0.3"
                                  "XakeNetFxReferenceRoot", "/r/proj/obj/xake/no-installed-netfx/"
@@ -271,11 +271,11 @@ type ``Recorded lock identities``() =
         Assert.That(Import.recordGlobals "/r/proj" { options with NetFxReferenceAssembliesVersion = "1.0.2" }
                     |> List.contains ("MicrosoftNETFrameworkReferenceAssembliesLatestPackageVersion", "1.0.2"))
         Assert.That(Import.recordGlobals "/r/proj" { options with NetFxReferenceAssemblies = Import.NetFxReferenceAssemblies.Installed },
-                    Is.EqualTo [ "NuGetAudit", "false"; "Brand", "Globex" ])
+                    Is.EqualTo [ "NuGetAudit", "false"; "DisableImplicitLibraryPacksFolder", "true"; "Brand", "Globex" ])
         // the script's own value wins
         let own = { options with Properties = [ "microsoftnetframeworkreferenceassemblieslatestpackageversion", "1.0.0" ] }
         Assert.That(Import.recordGlobals "/r/proj" own |> List.map fst,
-                    Is.EqualTo [ "NuGetAudit"; "AutomaticallyUseReferenceAssemblyPackages"; "XakeNetFxReferenceRoot"; "microsoftnetframeworkreferenceassemblieslatestpackageversion" ])
+                    Is.EqualTo [ "NuGetAudit"; "DisableImplicitLibraryPacksFolder"; "AutomaticallyUseReferenceAssemblyPackages"; "XakeNetFxReferenceRoot"; "microsoftnetframeworkreferenceassemblieslatestpackageversion" ])
 
     [<Test>]
     member x.``a pack identity is the copy whose hash the lock recorded, installed or the package's``() =
@@ -1807,9 +1807,9 @@ type ``Version tokens``() =
     [<Test>]
     member x.``VersionToken runs msbuild with the marker; the script's own VersionSuffix fails``() =
         let options = { Import.RecordOptions.Default with PacksFrom = Import.Installed; NetFxReferenceAssemblies = Import.NetFxReferenceAssemblies.Installed; VersionToken = true }
-        Assert.That(Import.recordGlobals "/r/proj" options, Is.EqualTo [ "NuGetAudit", "false"; "VersionSuffix", m ])
-        Assert.That(Import.recordGlobals "/r/proj" { options with VersionToken = false }, Is.EqualTo [ "NuGetAudit", "false" ])
-        Assert.That(Import.recordGlobals "/r/proj" { options with VersionToken = false; Properties = [ "VersionSuffix", "beta" ] }, Is.EqualTo [ "NuGetAudit", "false"; "VersionSuffix", "beta" ])
+        Assert.That(Import.recordGlobals "/r/proj" options, Is.EqualTo [ "NuGetAudit", "false"; "DisableImplicitLibraryPacksFolder", "true"; "VersionSuffix", m ])
+        Assert.That(Import.recordGlobals "/r/proj" { options with VersionToken = false }, Is.EqualTo [ "NuGetAudit", "false"; "DisableImplicitLibraryPacksFolder", "true" ])
+        Assert.That(Import.recordGlobals "/r/proj" { options with VersionToken = false; Properties = [ "VersionSuffix", "beta" ] }, Is.EqualTo [ "NuGetAudit", "false"; "DisableImplicitLibraryPacksFolder", "true"; "VersionSuffix", "beta" ])
         let e = Assert.Throws<exn>(fun () -> Import.recordGlobals "/r/proj" { options with Properties = [ "versionsuffix", "beta" ] } |> ignore)
         Assert.That(e.Message, Does.Contain "RecordOptions.VersionToken")
 

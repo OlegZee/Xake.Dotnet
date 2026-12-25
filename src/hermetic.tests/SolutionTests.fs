@@ -97,6 +97,65 @@ type ``Solution of locked projects``() =
         x.Run "lock-again" [ s ] (Solution.lock s "Release")
         x.Run "build-again" [ s ] (Solution.build s "Release")
 
+    /// The newest installed SDK of a major version, pinned in the test's `global.json`; without one the test is skipped.
+    member private _.PinSdk (major: int) =
+        let sdks =
+            DirectoryInfo(Option.get (DotNetFwk.dotnetRoot ()) </> "sdk").GetDirectories ()
+            |> Array.choose (fun d -> match System.Version.TryParse d.Name with | true, v when v.Major = major -> Some v | _ -> None)
+        if Array.isEmpty sdks then Assert.Ignore (sprintf "no .NET SDK %d on this machine" major)
+        write "global.json" (sprintf """{ "sdk": { "version": "%O", "rollForward": "disable" } }""" (Array.max sdks))
+
+    /// Another machine: what is committed, in a folder of its own with nothing restored.
+    member private _.CleanCopy () =
+        let from = root
+        root <- from + "-copy"
+        if Directory.Exists root then Directory.Delete (root, true)
+        for f in Directory.GetFiles (from, "*", SearchOption.AllDirectories) do
+            let file = Path.GetRelativePath(from, f).Replace ('\\', '/')
+            let committed = file = "global.json" || file.StartsWith "locks/" || (file.StartsWith "src/" && not (file.Contains "/obj/"))
+            if committed then write file (File.ReadAllText f)
+
+    /// An F# project that does not name a version of `FSharp.Core`: the SDK carries a package of its own for it
+    /// (`FSharp/library-packs/`), not the file nuget.org has under that version.
+    [<Test; Category("Integration")>]
+    member x.``an F# project without a version of FSharp.Core builds on a clean machine``([<Values(8, 10, 11)>] sdk: int) =
+        x.PinSdk sdk
+        write "src/FLib/FLib.fsproj" (csproj "<TargetFramework>netstandard2.0</TargetFramework>" "<Compile Include=\"Lib.fs\" />")
+        write "src/FLib/Lib.fs" "module FLib\nlet x = 1\n"
+        x.Run "lock" [ ofProjects ] (Solution.lock ofProjects "Release")
+        x.CleanCopy ()
+        x.Run "build" [ ofProjects ] (Solution.build ofProjects "Release")
+        Assert.That(has "out/Release/netstandard2.0/FLib/FLib.dll")
+
+    /// NuGet does not fetch a package that is in the package folder already: the SDK's copy, left there by an earlier
+    /// restore, is refused instead of recorded. The script may ask for that copy.
+    [<Test; Category("Integration")>]
+    member x.``the SDK's own FSharp.Core in the package folder is refused``() =
+        write "src/FLib/FLib.fsproj" (csproj "<TargetFramework>netstandard2.0</TargetFramework>" "<Compile Include=\"Lib.fs\" />")
+        write "src/FLib/Lib.fs" "module FLib\nlet x = 1\n"
+        let own = [ "DisableImplicitLibraryPacksFolder", "false" ]
+        let record properties = recipe {
+            let! _ = Import.recordWith false { Import.RecordOptions.Default with Properties = properties } [ "src/FLib/FLib.fsproj" ]
+            return () }
+        let import properties = Project.import { Project.ImportOptions.Default with Projects = [ root </> "src/FLib/FLib.fsproj" ]; Frameworks = [ "netstandard2.0" ]; Properties = properties; Output = root </> "flib.json" }
+        x.Run "sdk-copy" [] (record own)
+        x.Run "sdk-copy-import" [] (import own)
+        File.Delete (root </> "flib.json")
+        let copy = Directory.GetDirectories (root </> ".packages/fsharp.core") |> Array.exactlyOne
+        let version = Path.GetFileName copy
+        Assert.That(Nuget.fromLibraryPacks (root </> ".packages") "FSharp.Core" version, Is.True)
+        for label, body in [ "refused", Solution.lock ofProjects "Release"; "refused-import", import [] ] do
+            let message = x.Fails label ofProjects body
+            Assert.That(message, Does.Contain (sprintf "FSharp.Core %s in the package folder is the .NET SDK's own copy" version))
+            Assert.That(message, Does.Contain (sprintf "/.packages/fsharp.core/%s' and import again" version))
+        Assert.That(has "flib.json", Is.False)
+        // as the message says
+        for label, body in [ "again", Solution.lock ofProjects "Release"; "again-import", import [] ] do
+            Directory.Delete (copy, true)
+            x.Run label [ ofProjects ] body
+            Assert.That((Nuget.readCache (root </> ".packages") "FSharp.Core" version).Source, Does.StartWith "https://")
+        Assert.That(has "flib.json")
+
     /// Descriptions in place of project files: the same calls, and the same check.
     [<Test; Category("Integration")>]
     member x.``descriptions: referenced projects first, stale like project files``() =

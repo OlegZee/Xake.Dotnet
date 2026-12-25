@@ -401,6 +401,24 @@ module Project =
         | "" -> entry
         | sha -> entry |> Lock.mapText (Git.tokenize sha)
 
+    /// The property that keeps the F# SDK's own package folder (`FSharp/library-packs/`) out of a restore. The
+    /// `FSharp.Core` in it is not the file nuget.org has under that version, so a lock with its sha512 fails on
+    /// a machine that downloads the package.
+    let internal noLibraryPacks = "DisableImplicitLibraryPacksFolder", "true"
+
+    /// The packages an import may not record: NuGet keeps a copy that is already in the package folder, also
+    /// one an earlier restore took from `library-packs/`. Nothing when `properties` turn `noLibraryPacks` off.
+    let internal libraryPacksProblems (packageRoot: string) (properties: (string * string) list) (packages: Package list) : string list =
+        let name, value = noLibraryPacks
+        let is (a: string) (b: string) = a.Equals (b, System.StringComparison.OrdinalIgnoreCase)
+        match properties |> List.tryFindBack (fun (k, _) -> is k name) with
+        | Some (_, v) when not (is v value) -> []
+        | _ ->
+            [ for id, version in packages |> List.map (fun p -> p.Id, p.Version) |> List.distinct do
+                if Nuget.fromLibraryPacks packageRoot id version then
+                    yield sprintf "%s %s in the package folder is the .NET SDK's own copy, not the one of the package feed, so the lock would not build on another machine; delete '%s' and import again"
+                            id version (packageRoot </> id.ToLowerInvariant () </> version.ToLowerInvariant ()) ]
+
     /// <summary>
     /// Imports the projects, for every framework in `options.Frameworks`, and writes the one
     /// lock. Make it the recipe of a file rule over the lock: msbuild then runs only when a
@@ -440,7 +458,8 @@ module Project =
             let common = [ "Configuration", options.Configuration
                            // the audit talks to the feeds and its warnings turn fatal under
                            // TreatWarningsAsErrors; it is not the import's business
-                           "NuGetAudit", "false" ]
+                           "NuGetAudit", "false"
+                           noLibraryPacks ]
 
             let switchesOf properties = [for name, value in properties -> sprintf "-p:%s=%s" name value]
 
@@ -550,7 +569,10 @@ module Project =
                             | Some assetsFile when File.Exists assetsFile ->
                                 let cacheRoot =
                                     readDumpProperty dump "NuGetPackageRoot" |> Option.defaultValue packageRoot
-                                Nuget.readAssets assetsFile framework |> Lock.packagesOf cacheRoot
+                                let packages = Nuget.readAssets assetsFile framework |> Lock.packagesOf cacheRoot
+                                match libraryPacksProblems cacheRoot options.Properties packages with
+                                | [] -> packages
+                                | problems -> failwithf "'%s': %s" project (String.concat "\n" problems)
                             | _ -> []
 
                         // the files that took part in the evaluation; MSBuildAllProjects no

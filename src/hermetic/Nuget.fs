@@ -257,6 +257,11 @@ module Nuget =
           License = license; Supplier = supplier; Repository = repository; Commit = commit
           Directory = dir }
 
+    /// Whether the package folder's copy came from an F# SDK's own `FSharp/library-packs/` (the `source`
+    /// NuGet recorded): not the file the feed has under that version.
+    let fromLibraryPacks (cacheRoot: string) (id: string) (version: string) : bool =
+        (readCache cacheRoot id version).Source.Replace('\\', '/').TrimEnd('/').EndsWith ("/library-packs", System.StringComparison.OrdinalIgnoreCase)
+
     /// One `<dependency>` of a nuspec, verbatim: the id as spelled, the version *range* as
     /// written (`[1.2.3, )`, `1.2.3`, `(, 2.0)`), never resolved to a single version.
     type NuspecDependency = { Id: string; Range: string }
