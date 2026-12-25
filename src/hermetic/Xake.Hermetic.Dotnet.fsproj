@@ -41,6 +41,7 @@
     <Compile Include="Locks.fs" />
     <Compile Include="Project.fs" />
     <Compile Include="Import.fs" />
+    <Compile Include="Solution.fs" />
     <Compile Include="Sbom.fs" />
     <Compile Include="Verify.fs" />
     <Compile Include="StrongName.fs" />

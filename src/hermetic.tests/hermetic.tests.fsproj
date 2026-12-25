@@ -28,6 +28,7 @@
     <Compile Include="DescriptionTests.fs" />
     <Compile Include="DescribedTests.fs" />
     <Compile Include="LockMaskTests.fs" />
+    <Compile Include="SolutionTests.fs" />
     <Compile Include="DescriptionImportTests.fs" />
     <Compile Include="LockRule.fs" />
     <Compile Include="LocksTests.fs" />

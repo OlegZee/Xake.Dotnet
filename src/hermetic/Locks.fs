@@ -230,6 +230,8 @@ module Locks =
             let! refresh = refreshValue
             let assemblyName = d.AssemblyName |> Option.defaultValue d.Name
 
+            // what this lock is made from: the description and the locks of the referenced projects
+            let inputs = System.Collections.Generic.List<string> [ full descPath ]
             let! entries =
                 d.Frameworks |> List.map (fun fwk -> recipe {
                     // each project reference: its configuration and framework, chosen from its locks
@@ -259,6 +261,7 @@ module Locks =
                             // B's own project references (unhashed in its lock, already B's
                             // closure): csc gets them too, as msbuild passes transitive references
                             let transitive = e.Dependencies.References |> List.filter (fun r -> r.Sha256 = "") |> List.map (fun r -> normal r.Path)
+                            inputs.Add (full (lockOf name cfg))
                             return (output: string), (projectFile: string), flowing, transitive })
                         |> sequence
 
@@ -297,7 +300,11 @@ module Locks =
                         | Lock.Compilation.Csc c -> Lock.Compilation.Csc { c with Dependencies = add c.Dependencies }
                     let entry : Lock.Entry =
                         { Lock.ofCompilation compilation with
-                            Evaluation = { Lock.Evaluation.Empty with ProjectRefs = refs |> List.map (fun (_, p, _, _) -> p) }
+                            Evaluation =
+                                { Lock.Evaluation.Empty with
+                                    ProjectRefs = refs |> List.map (fun (_, p, _, _) -> p)
+                                    // hashed by `recordedWith`; `compile` and `check` compare them
+                                    Imports = [ for p in Seq.distinct inputs -> { Path = p; Sha256 = "" } ] }
                             Packages = restored.Packages }
                     let unhashed = compilation.Dependencies.References |> List.map (fun r -> r.Path) |> List.filter (fun p -> List.contains (normal p) outputs)
                     let! recorded = Lock.recordedWith extraRoots lockPath unhashed entry
@@ -511,8 +518,9 @@ module Locks =
         |> List.map (fun h -> h.Path)
 
     let private staleMessage (lockPath: string) (entry: Lock.Entry) (changed: string list) =
-        sprintf "'%s' (%s): the lock '%s' is stale: %s changed since the import that wrote it; run the import again"
+        sprintf "'%s' (%s): the lock '%s' is stale: %s changed since %s"
             entry.Name entry.Framework lockPath (changed |> List.map (sprintf "'%s'") |> String.concat ", ")
+            (if entry.Recorded.IsSome then "the import that wrote it; run the import again" else "it was written; update the locks")
 
     /// <summary>
     /// The stale locks among `locks` (lock paths, relative to the project root or absolute):
@@ -726,10 +734,9 @@ module Locks =
             if not (List.contains (Path.GetFileName target) outputs) then
                 failwithf "'%s': the target '%s' is not the output of the lock '%s' (%s)" entry.Name target lockPath (String.concat " or " outputs)
 
-            // a recorded entry is msbuild's resolution of the files its import read: one changed
-            // since (a PackageReference added to the csproj) makes the lock stale
-            if entry.Recorded.IsSome then
-                do! staleImports lockPath entry
+            // a lock is an answer to the files it was made from (a project file, a description): one
+            // changed since makes it stale. A generated lock of 5.1 and older names none
+            do! staleImports lockPath entry
 
             // project-reference outputs first (unhashed in the lock): another rule's targets. The
             // hashed ones are packages, which may not be fetched yet: the runner needs them after
@@ -1044,6 +1051,25 @@ module Locks =
     let compileAs (lockPath: string) (fwk: string) (versions: (string * RequiredVar<string>) list) : Recipe<ExecContext, unit> =
         compileAsWith [] lockPath fwk versions
 
+    /// Fetches the packages the locks `docs` name and the folder lacks, in one restore.
+    let internal fetchAhead (cfg: string) (docs: Lock.Document list) : Recipe<ExecContext, unit> =
+        recipe {
+            // the packages every lock names that the folder lacks, fetched in one restore before
+            // the compiles (each would otherwise start its own); nothing missing costs a
+            // `File.Exists` per path. What is still wrong is reported by each compile
+            // A failing restore (a bad feed, a missing version in one lock) does not fail the
+            // build here: each compile restores what it misses again and fails, or not, alone
+            let! problems =
+                recipe {
+                    try
+                        let! problems = Restore.ensure Restore.Options.Default (Lock.restoreRequest (docs |> List.collect (fun doc -> doc.Entries)))
+                        return problems
+                    with e -> return [ e.Message ]
+                }
+            if not (List.isEmpty problems) then
+                do! trace Warning "fetching the packages of the %s locks at once failed; each compile restores its own:\n%s" cfg (String.concat "\n" problems)
+        }
+
     /// <summary>
     /// Needs the outputs of every described project of `descriptions` (a fileset of
     /// `xake.project.json` files) in configuration `cfg`: for each framework of a
@@ -1082,20 +1108,7 @@ module Locks =
                             | Some e -> outputName e
                             | None -> asm + ".dll"
                         normal (Path.Combine (outOf cfg fwk d.Name, name)) ]
-            // the packages every lock names that the folder lacks, fetched in one restore before
-            // the compiles (each would otherwise start its own); nothing missing costs a
-            // `File.Exists` per path. What is still wrong is reported by each compile
-            // A failing restore (a bad feed, a missing version in one lock) does not fail the
-            // build here: each compile restores what it misses again and fails, or not, alone
-            let! problems =
-                recipe {
-                    try
-                        let! problems = Restore.ensure Restore.Options.Default (Lock.restoreRequest (docs |> List.collect (fun doc -> doc.Entries)))
-                        return problems
-                    with e -> return [ e.Message ]
-                }
-            if not (List.isEmpty problems) then
-                do! trace Warning "fetching the packages of the %s locks at once failed; each compile restores its own:\n%s" cfg (String.concat "\n" problems)
+            do! fetchAhead cfg docs
             do! need targets
         }
 
