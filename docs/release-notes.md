@@ -18,6 +18,8 @@ Scripts compile and committed locks build as they are, with these exceptions:
 - **The first `update-locks` of described projects** changes their locks: they gain their inputs, and a package version
   that had stayed behind the description moves to it. From then on a changed description stops the build.
 - **A new lock is not for an older `Xake.Dotnet`**: 5.1 does not match a lock with masks. Update the team and CI together.
+- **An F# project without a version for `FSharp.Core`**: the next `update-locks` may stop and name a folder of the package
+  folder to delete; the lock then changes once (below, "Fixes").
 - A script that writes out a whole `Csc` or `Fsc` record adds `SourceMasks = None`.
 
 ### `Solution`: the projects and the layout, said once
@@ -52,6 +54,12 @@ Scripts compile and committed locks build as they are, with these exceptions:
 
 ### Fixes
 
+- **An F# project that names no version of `FSharp.Core` builds on a clean machine.** Its lock held the sha512 of the
+  .NET SDK's own copy of the package (`FSharp/library-packs/`), not of the file nuget.org has under that version:
+  `FSharp.Core 10.1.405: expected sha512 ..., got ...`. `Import.record`, `Solution.lock` and `Project.import` now take the
+  package from the feed (`DisableImplicitLibraryPacksFolder=true`); a version in the project file is no longer needed.
+  A copy an earlier import left in the package folder is refused, with the folder to delete. The feed has to have the
+  package; `Properties = [ "DisableImplicitLibraryPacksFolder", "false" ]` brings the old behaviour back.
 - **A package version changed in a description reaches the lock.** `Locks.generate` kept the version the lock had: with
   `FSharp.Core` changed from 8.0.100 to 8.0.200, `update-locks` left 8.0.100 without a word until `LOCK_REFRESH` named
   the package. Now only a floating version (`8.0.*`, or none) is kept, while it still fits. The next `update-locks` may

@@ -847,7 +847,8 @@ module Import =
     let internal versionMarker = "xakeversionmarker"
 
     /// The global properties of every msbuild run of an import under the project root `root`:
-    /// `NuGetAudit=false`, the script's `Properties`, and for `PacksFrom = NuGet` a
+    /// `NuGetAudit=false`, `Project.noLibraryPacks` (`FSharp.Core` from the feed, not the SDK's own copy)
+    /// unless the script sets that property itself, the script's `Properties`, and for `PacksFrom = NuGet` a
     /// `NetCoreTargetingPackRoot` that does not exist (a fixed path under `obj/`, so the
     /// intermediate folders keyed by the globals stay the same between imports), unless the
     /// script sets that property itself; for `NetFxReferenceAssemblies.Package` the package's
@@ -859,6 +860,7 @@ module Import =
     let internal recordGlobals (root: string) (options: RecordOptions) : (string * string) list =
         let sets name = options.Properties |> List.exists (fun (k, _) -> k.Equals (name, StringComparison.OrdinalIgnoreCase))
         [ "NuGetAudit", "false" ]
+        @ (if sets (fst Project.noLibraryPacks) then [] else [ Project.noLibraryPacks ])
         @ (match options.PacksFrom with
            | NuGet when not (sets "NetCoreTargetingPackRoot") -> [ "NetCoreTargetingPackRoot", root.TrimEnd('/') + "/obj/xake/no-installed-packs" ]
            | _ -> [])
@@ -2346,6 +2348,9 @@ module Import =
                         match entries |> List.collect (unportablePaths roots) |> List.distinct with
                         | [] -> ()
                         | problems -> failwith (String.concat "\n" problems)
+                        match entries |> List.collect (fun e -> e.Packages) |> Project.libraryPacksProblems packageRoot options.Properties with
+                        | [] -> ()
+                        | problems -> failwithf "'%s': %s" description.Name (String.concat "\n" problems)
                         // HERMETIC=on: what a lock may not be written with (messages 2 and 9)
                         let! refused = Lock.hermeticRecordGate lockPath roots entries
                         if not (List.isEmpty refused) then
