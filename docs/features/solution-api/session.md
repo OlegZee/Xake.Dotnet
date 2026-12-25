@@ -1,12 +1,12 @@
 # Session: solution-api
 
-Branch `feature/solution-api` from `dev` at `5b869a0`. Only the design; no code.
+Branch `feature/solution-api` over `bugfix/lock-declared-version` (PR #35). Implemented as `brief.md` says.
 
 - Trap: a record type and a module of one name need `[<CompilationRepresentation(ModuleSuffix)>]`, as `Csc` has.
 - Trap: `for` cannot yield rules in `xakeScript`; use `rules (... |> List.collect ...)`.
-- `Locks.compile` calls `staleImports` only for `entry.Recorded.IsSome`.
+- The description's place names the folder of the generated sources (`ProjectPlan.generatedKey`): without a written
+  description it still has to be unique per lock.
 
 ## Next step
 
-The owner's decisions (`brief.md`), then `tracker.md` from the top. PR #34 (the guide) describes today's API and does not
-depend on this.
+`tracker.md`.

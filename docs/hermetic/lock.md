@@ -1942,6 +1942,51 @@ fetching off for csc and fsc, and with fetching off an empty package folder fail
 compiling. The tests that record set the script variable `CI=off`, so the suite also
 passes with `CI=true` in the environment.
 
+## A solution: `Solution`
+
+The projects of a build and its layout, said once (`src/hermetic/Solution.fs`):
+
+```fsharp
+let solution = {
+    Solution.Default with
+        Projects = !! "src/*/*.csproj" + !! "src/*/*.fsproj"
+        Locks    = "locks/(project:*)/(configuration:*).json"
+        Outputs  = "out/(configuration:*)/(framework:*)/(project:*)"
+        Runs     = "run/(configuration:*)/(framework:*)/(project:*)" }
+
+do xakeScript {
+    "main" <== [ "build" ]
+    command "update-locks" { do! Solution.lock solution "Release" }
+    command "build"        { do! Solution.build solution "Release" }
+    command "deploy"       { do! Solution.deploy solution "Release" }
+    rules (Solution.rules solution)
+}
+```
+
+A path is a Xake pattern: the text a rule matches is the text the path is made of. The values above are
+the defaults. `Projects` takes project files and descriptions (`xake.project.json`), mixed as you like; `Settings` is
+[`Locks.Settings`](#building-from-xake-generated-locks): extra roots, versions, compiler options.
+
+| Call | Does |
+|---|---|
+| `Solution.lock` | writes the locks: a project file through [`Import.record`](#recorded-locks-importrecord), a description through [`Locks.generate`](#xake-generated-locks), the referenced ones first. Not for CI |
+| `Solution.check` | fails when a lock is missing or stale; builds nothing |
+| `Solution.build` | needs every assembly, with its satellites |
+| `Solution.deploy` | needs a [run folder](#run-folders) for every application and test project |
+| `Solution.rules` | the rules behind them: `.dll`, `.exe`, `.xml`, satellites, run folders |
+| `Solution.compile`, `Solution.runFolder` | the recipes of two of them, for a script that writes a rule itself: `solution.Outputs + "/*.dll" ..> Solution.compile solution` |
+
+- **The build reads the locks and the list of projects**, nothing else. The import writes no `xake.project.json`.
+- **Stale** means the same for both kinds of project: a lock names the files it was made from with their hashes
+  (`Evaluation.Imports`), and a build, or `check`, fails when one changed. For a description these are the description
+  and the locks of the projects it references; `xake.fingerprints` is not needed for that.
+- **A wrong path fails when the script starts**: `Solution.Outputs = "out/(configuration:*)/(framework:*)": the group
+  (project:*) is missing; without it two builds would write the same file`.
+- **Variants** (brands, editions) are a function that returns a solution with its own `Locks` and `Outputs`;
+  `rules (brands |> List.collect (solutionOf >> Solution.rules))`.
+- **One output folder for all projects** cannot be said this way: the path does not tell the project. Such a script writes
+  its rule with `Locks.compileFrom { LockFile = ...; Framework = ...; Settings = ... }` and the functions below.
+
 ## Xake-generated locks
 
 The locks of project descriptions ([description.md](description.md)) are written without
@@ -1993,6 +2038,8 @@ with no `.xake` database (a fresh clone, a CI run). Locks change only when someo
 What `Locks.generate lockOf outOf config descriptionPath` does for the description at
 `descriptionPath` (its `name` from the file) and `config`:
 
+- **Its inputs** in `Evaluation.Imports`: the description and the locks of the referenced projects, hashed, so a build
+  finds the lock stale (after 5.1.0).
 - **One lock** at `lockOf name config`, `Configuration` set to the configuration, one entry per
   framework of the description, in the description's order.
 - **The compilation** is `fsc`/`csc { targetfwk; out; ref; project; config; packages; resolve }`

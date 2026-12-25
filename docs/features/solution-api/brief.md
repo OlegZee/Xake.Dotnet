@@ -1,6 +1,6 @@
 # Brief: `Solution`, one description of a locked build
 
-Status: design, 2026-12-25; the direction is agreed, the decisions at the end are the owner's.
+Status: decided and implemented, 2026-12-25.
 
 ## Problem
 
@@ -79,7 +79,7 @@ rules (brands |> List.collect (solutionOf >> Solution.rules))
 **One project by hand** (layouts that a pattern cannot say): a record with names, not positions.
 
 ```fsharp
-do! Locks.compileFrom { Lock = "locks/App/Release.json"; Framework = "net8.0"; Settings = Locks.Settings.Default }
+do! Locks.compileFrom { LockFile = "locks/App/Release.json"; Framework = "net8.0"; Settings = Locks.Settings.Default }
 ```
 
 ## What has to change underneath
@@ -90,11 +90,13 @@ do! Locks.compileFrom { Lock = "locks/App/Release.json"; Framework = "net8.0"; S
    locks. The message says "update the locks", not "run the import again".
 2. **The build reads locks only.** The projects are `Projects`, their frameworks and output names are in the locks. The
    `xake.project.json` files an import writes beside project files are not needed; `Solution.lock` does not write them.
-   Two projects of one name are an error.
+   Two projects of one name are an error. The folder of the generated sources comes from the lock's path
+   (`obj/xake/locks/App/Release/...`), which is unique: two brands over one project would share the folder
+   that the description's place gave.
 3. **A version changed in a description reaches the lock.** Today `update-locks` keeps the version the lock has: with
    `FSharp.Core` changed from 8.0.100 to 8.0.200 in the description, the lock silently stays at 8.0.100 until
-   `LOCK_REFRESH` names the package (5.1.0 too). The locked version is to be kept only while it satisfies what the
-   description asks for.
+   `LOCK_REFRESH` names the package (5.1.0 too). A version the description names is taken as it says; one it leaves
+   open keeps the locked version while that fits (PR #35).
 
 ## What stays
 
@@ -107,14 +109,15 @@ twins and the positional ones are marked obsolete once `Solution` has been used 
 About 100 lines over today's API:
 
 - project files (C#, F#, a reference between them) and descriptions with the same script but for `Projects`;
-- the locks of both are byte for byte those of today's scripts (before point 1 adds the inputs);
+- the locks of both were byte for byte those of today's scripts; the inputs (point 1) and the folder of the
+  generated sources (point 2) now differ;
 - build and run after the import's `xake.project.json` files were removed;
 - a changed project file and a changed description both stop the build; a new project without a lock is named;
 - a clean copy of the descriptions build with `CI=on`; two brands; a pattern without `project`.
 
-Not tried: `.exe` of .NET Framework, XML docs, WPF, satellites, versions, extra roots, Windows.
+The tests add `.exe` of .NET Framework, XML docs and satellites. Not tried: WPF, versions, extra roots, Windows.
 
-## Decisions for the owner
+## Decisions (owner, 2026-12-25: all as proposed)
 
 1. The name `Solution`. It says what users call it; it is not a `.sln`. Others: `Build`, `LockedBuild`.
 2. `rules` in the library besides the explicit lines? Proposed: both. The layout stays in the script either way.

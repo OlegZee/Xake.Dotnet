@@ -180,3 +180,9 @@ type ``Solution of locked projects``() =
         }
         Assert.That(compiled, Is.EqualTo 1)
         Assert.That(has "out/Release/netstandard2.0/Lib/Lib.dll")
+        // a path no solution describes
+        xake {x.TestOptions with ProjectRoot = root; DbFileName = root </> ".xake"; FileLog = root </> "by-hand.log"; ThrowOnError = true; ScriptVars = [ "CI", "off" ]; FileLogLevel = Loud} {
+            want [ "bin/Lib.dll" ]
+            rules [ "bin/Lib.dll" ..> Locks.compileFrom { LockFile = "locks/Lib/Release.json"; Framework = "netstandard2.0"; Settings = Locks.Settings.Default } ]
+        }
+        Assert.That(has "bin/Lib.dll")

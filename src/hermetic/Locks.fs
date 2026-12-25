@@ -908,6 +908,22 @@ module Locks =
             do! compileAssembly settings lockPath fwk
         }
 
+    /// What `compileFrom` compiles: the entry of a lock file for a framework.
+    type LockedAssembly = {
+        /// The lock, relative to the project root or absolute.
+        LockFile: string
+        Framework: string
+        Settings: Settings
+    }
+
+    /// `compile` with its arguments by name, for a layout a `Solution` cannot say (one output folder for
+    /// all projects, so that a path does not tell the project):
+    /// <code>
+    /// do! Locks.compileFrom { LockFile = "locks/App/Release.json"; Framework = "net8.0"; Settings = Locks.Settings.Default }
+    /// </code>
+    let compileFrom (assembly: LockedAssembly) : Recipe<ExecContext, unit> =
+        compile assembly.Settings assembly.LockFile assembly.Framework
+
     /// <summary>
     /// The rule over the `.xml` beside an assembly, for a script that needs the doc file before
     /// or without the assembly (e.g. to pack it): needs the assembly beside it, whose `compile`
