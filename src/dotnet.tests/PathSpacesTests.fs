@@ -7,7 +7,7 @@ open Xake
 open Xake.Tasks
 open Xake.Dotnet
 
-/// `Csc.SourceMasks`: the masks of a `src` fileset as a lock keeps them, the same on every OS. The
+/// `Csc.Masks`: the masks of a `src` fileset as a lock keeps them, the same on every OS. The
 /// builds that use them are in hermetic.tests.
 [<TestFixture>]
 type ``Source masks``() =

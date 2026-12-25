@@ -159,9 +159,8 @@ type Fsc = {
     Defines: string list
     /// Source files, absolute, in compile order
     Sources: string list
-    /// The masks `Sources` was read from, as `Csc.SourceMasks`; `[]` for a list of files, whose
-    /// order is the script's
-    SourceMasks: string list
+    /// The masks the sources were read from, as `Csc.SourceMasks`
+    SourceMasks: SourceMasks option
     /// Inputs generated ahead of the compile, by path, with their content; the runner writes
     /// each back when it is missing or differs
     Generated: (string * string) list
@@ -177,6 +176,9 @@ type Fsc = {
     /// The exact command line, paths absolute (rebuilt from `Options` and the sections)
     member this.Args =
         FscSections.args this.Options this.Defines this.Sources this.Dependencies.References
+    /// The masks `Sources` stand for, as `Csc.Masks`; `[]` for a list of files, whose order is the
+    /// script's
+    member this.Masks = SourceMasks.For this.SourceMasks this.Sources this.Generated
     /// The `--out:`/`-o:` path, if the options carry one
     member this.Output = FscArgs.switchValues "out" this.Options |> List.tryHead
 
@@ -220,7 +222,7 @@ module Fsc =
           Fsc.Options = List.ofSeq options
           Fsc.Defines = List.ofSeq defines
           Fsc.Sources = List.ofSeq sources
-          Fsc.SourceMasks = []
+          Fsc.SourceMasks = None
           Fsc.Generated = []
           Fsc.Resources = []
           Fsc.RuntimeConfig = None
@@ -255,7 +257,6 @@ module Fsc =
         { c with
             Fsc.Options = c.Options |> List.map (fun o -> if isMarker o then o else FscArgs.parse o |> FscArgs.mapPaths f |> FscArgs.format)
             Fsc.Sources = c.Sources |> List.map f
-            Fsc.SourceMasks = (if c.Sources |> List.map f = c.Sources then c.SourceMasks else [])
             Fsc.Generated = c.Generated |> List.map (fun (path, content) -> f path, content)
             Fsc.Resources = c.Resources |> List.map (fun (resx, resources) -> f resx, f resources)
             Fsc.RuntimeConfig = c.RuntimeConfig |> Option.map f
@@ -536,7 +537,7 @@ module Fsc =
                     Fsc.Name = assemblyName
                     Fsc.Framework = targetFramework
                     Fsc.Directory = options.ProjectRoot
-                    Fsc.SourceMasks = Impl.sourceMasks options.ProjectRoot settings.Src
+                    Fsc.SourceMasks = SourceMasks.Of (Impl.sourceMasks options.ProjectRoot settings.Src) composed.Sources
                     Fsc.Resources = resources
                     Fsc.RuntimeConfig = runtimeConfig
                     Fsc.Dependencies =

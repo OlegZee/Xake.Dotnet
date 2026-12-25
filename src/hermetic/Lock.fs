@@ -249,12 +249,12 @@ module Lock =
         member this.Options = match this with Compilation.Csc c -> c.Options | Compilation.Fsc f -> f.Options
         member this.Defines = match this with Compilation.Csc c -> c.Defines | Compilation.Fsc f -> f.Defines
         member this.Sources = match this with Compilation.Csc c -> c.Sources | Compilation.Fsc f -> f.Sources
-        /// The masks `Sources` was read from (`Csc.SourceMasks`), if a `src` fileset had any
-        member this.SourceMasks = match this with Compilation.Csc c -> c.SourceMasks | Compilation.Fsc f -> f.SourceMasks
+        /// The masks `Sources` stand for (`Csc.Masks`), `[]` for files
+        member this.Masks = match this with Compilation.Csc c -> c.Masks | Compilation.Fsc f -> f.Masks
         /// What a lock writes as `Sources`: the masks (after the generated files) when there are
         /// any, else the files
         member internal this.LockSources =
-            match this.SourceMasks with
+            match this.Masks with
             | [] -> this.Sources
             | masks -> (this.Sources |> List.filter (fun s -> this.Generated |> List.exists (fst >> (=) s))) @ masks
         member this.Generated = match this with Compilation.Csc c -> c.Generated | Compilation.Fsc f -> f.Generated
@@ -781,11 +781,11 @@ module Lock =
     /// set, `Packages` by id, `Prerequisites` by kind and version. Empty list means identical. Pure, deterministic order (fixed
     /// section order, sorted within each section save the two ordered ones).
     let diff (a: Entry) (b: Entry) : string list =
-        // masks against masks, whichever side has them as `SourceMasks` (a block) or as the lines
+        // masks against masks, whichever side has them as `Masks` (a block) or as the lines
         // of `Sources` (a lock); a lock recorded with the files is compared by the files
         let comparedSources (x: Compilation) (other: Compilation) =
-            if List.isEmpty x.SourceMasks then x.Sources
-            elif List.isEmpty other.SourceMasks && (other.Sources = x.Sources || not (MaskText.ofSources other.Directory other.Sources |> List.exists MaskText.isMask)) then x.Sources
+            if List.isEmpty x.Masks then x.Sources
+            elif List.isEmpty other.Masks && (other.Sources = x.Sources || not (MaskText.ofSources other.Directory other.Sources |> List.exists MaskText.isMask)) then x.Sources
             else x.LockSources
         let ca, cb = a.Compilation, b.Compilation
         [ if ca.Framework <> cb.Framework then yield sprintf "~ Framework: %s -> %s" ca.Framework cb.Framework
@@ -1065,7 +1065,7 @@ module Lock =
               // with masks, only what the masks do not put in place (`Recorded.Placed`)
               (match placed with
                | Some p -> strings "Sources" (p |> List.map fst)
-               | None when not (List.isEmpty c.SourceMasks) ->
+               | None when not (List.isEmpty c.Masks) ->
                    // the masks of the block's `src`; their `\` are escapes, not separators
                    stringsWith (Roots.tokenizeText roots >> escape) "Sources" c.LockSources
                | None -> strings "Sources" c.Sources)
@@ -1285,7 +1285,7 @@ module Lock =
                       Fsc.Options = strings "Options" c
                       Fsc.Defines = strings "Defines" c
                       Fsc.Sources = strings "Sources" c
-                      Fsc.SourceMasks = []
+                      Fsc.SourceMasks = None
                       Fsc.Generated = pairs "Generated" c
                       Fsc.Resources = pairs "Resources" c
                       Fsc.RuntimeConfig = runtimeConfig
@@ -1298,7 +1298,7 @@ module Lock =
                       Options = strings "Options" c
                       Defines = strings "Defines" c
                       Sources = strings "Sources" c
-                      SourceMasks = []
+                      SourceMasks = None
                       Generated = pairs "Generated" c
                       Resources = pairs "Resources" c
                       RuntimeConfig = runtimeConfig
@@ -1788,12 +1788,11 @@ module Lock =
             let c = entry.Compilation
             let isGenerated s = c.Generated |> List.exists (fst >> (=) s)
             let user = c.Sources |> List.filter (isGenerated >> not)
-            let hasMasks =
-                List.zip user (MaskText.ofSources c.Directory user)
-                |> List.exists (fun (line, mask) -> MaskText.isMask mask && not (File.Exists line))
-            if entry.Recorded.IsSome || not (List.isEmpty c.SourceMasks) || not hasMasks then return entry
+            let masks = MaskText.ofLines c.Directory user
+            let read = match c with Compilation.Csc x -> x.SourceMasks.IsSome | Compilation.Fsc x -> x.SourceMasks.IsSome
+            if entry.Recorded.IsSome || read || not (List.exists MaskText.isMask masks) then return entry
             else
-                match MaskText.filesetOf (MaskText.ofSources c.Directory user) with
+                match MaskText.filesetOf masks with
                 | None -> return entry
                 | Some fileset ->
                     let! (Filelist found) = getFiles fileset
@@ -1828,7 +1827,7 @@ module Lock =
         recipe {
             // an SDK compiler is identified by the SDK version (the path, the prerequisite),
             // never by its bytes: a hash an older lock carries for it is ignored
-            let! entry = expandMasks (withoutSdkCompilerHash entry)
+            let entry = withoutSdkCompilerHash entry
             let c = entry.Compilation
             // the build's package folder and NUGET_FETCH, for `Options.Default` (`Restore.resolve`)
             let! restore = Restore.resolve options.Restore
@@ -1918,18 +1917,27 @@ module Lock =
     /// (`Restore.resolve`: the build's package folder, `NUGET_FETCH`).
     /// </summary>
     let compileWith (options: Options) (entry: Entry) : Recipe<ExecContext, unit> =
-        compileEntry [] None options entry
+        recipe {
+            let! entry = expandMasks entry
+            do! compileEntry [] None options entry
+        }
 
     /// `compileWith` of an entry read from the lock at `lockPath`, the path the `HERMETIC=on`
     /// refusal (message 10) names -- what `buildWith` does with a matching lock, for a caller
     /// that read the lock itself (`Locks.compileAs`).
     let compileFrom (lockPath: string) (options: Options) (entry: Entry) : Recipe<ExecContext, unit> =
-        compileEntry [] (Some lockPath) options entry
+        recipe {
+            let! entry = expandMasks entry
+            do! compileEntry [] (Some lockPath) options entry
+        }
 
     /// `compileFrom` of a lock read with the script's extra roots (`loadWith extraRoots`): a
     /// path under one of them counts as under the project root for `HERMETIC=on` (message 10).
     let compileFromWith (extraRoots: (string * string) list) (lockPath: string) (options: Options) (entry: Entry) : Recipe<ExecContext, unit> =
-        compileEntry extraRoots (Some lockPath) options entry
+        recipe {
+            let! entry = expandMasks entry
+            do! compileEntry extraRoots (Some lockPath) options entry
+        }
 
     /// `compileWith` with the default options, the compiler server resolved for this build
     /// (`CompilerServer.resolve`: `CSC_SERVER`, then `XAKE_CSC_SERVER`; csc only, fsc has no
@@ -2090,13 +2098,12 @@ module Lock =
             // a lock with the block's masks is compiled with the files the block has read
             // through them, in its order
             let withFiles (recorded: Entry) =
-                if List.isEmpty c.SourceMasks then recorded
+                if List.isEmpty c.Masks then recorded
                 else
                     { recorded with
                         Compilation =
                             recorded.Compilation
-                            |> mapCompilation (fun x -> { x with Sources = c.Sources; SourceMasks = c.SourceMasks })
-                                              (fun x -> { x with Fsc.Sources = c.Sources; Fsc.SourceMasks = c.SourceMasks }) }
+                            |> mapCompilation (fun x -> { x with Sources = c.Sources }) (fun x -> { x with Fsc.Sources = c.Sources }) }
             // the roots the lock is written with (`save`), which are also the ones its
             // differences are printed with
             let! roots = Roots.current

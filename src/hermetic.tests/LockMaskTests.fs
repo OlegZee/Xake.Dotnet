@@ -74,7 +74,7 @@ type ``Lock masks``(folder: string) =
             Assert.That(c.Sources, Is.Not.Empty, name)
             let relative (mask: string) =
                 if mask.StartsWith "!" then "!" + mask.Substring (1 + (slashed root).Length + 1) else mask.Substring ((slashed root).Length + 1)
-            Assert.That(c.SourceMasks |> List.map relative, Is.EqualTo expected, name)
+            Assert.That(c.Masks |> List.map relative, Is.EqualTo expected, name)
             // through a lock and back: what a machine that has only the lock compiles
             let roots = Roots.builtin root
             let text = Lock.format roots { Configuration = ""; Properties = []; Entries = [ Lock.ofCsc c ] }
@@ -105,7 +105,7 @@ type ``Lock masks``(folder: string) =
     member x.``a list of files stays a list``() =
         for n in [ "B"; "A" ] do write (sprintf "src/%s.cs" n) (cs n)
         let c = x.Resolve (!! "src/B.cs" ++ "src/A.cs")
-        Assert.That(c.SourceMasks, Is.Empty)
+        Assert.That(c.Masks, Is.Empty)
         Assert.That(c.Sources |> List.map Path.GetFileName, Is.EqualTo [ "B.cs"; "A.cs" ])
 
     /// The point of it all: files come and go, the target follows, the lock does not change; CI
@@ -208,6 +208,68 @@ type ``Lock masks``(folder: string) =
         Assert.That(diff, Is.Empty)
         x.Run "replay" [] [ "replay" ] rs
         Assert.That(typeNames "out/app.dll", Is.EqualTo [ "A"; "B" ])
+
+    /// `Sources` are what is compiled, so they are what the lock must say: a script that changes them
+    /// after `resolve` gets them recorded, by file, and a lock with the mask does not pass them.
+    [<Test; Category("Integration")>]
+    member x.``sources changed after resolve are recorded as they are, C# and F#``() =
+        write "src/A.cs" (cs "A")
+        write "extra/X.cs" (cs "X")
+        write "fs/a.fs" "module A\nlet x = 1\n"
+        write "fs2/x.fs" "module X\nlet x = 1\n"
+        let slashed (s: string) = s.Replace ('\\', '/')
+        let app = csc { targetfwk "netstandard2.0"; target Library; grefs [ "netstandard.dll" ]; src (!! "src/*.cs"); out (File.make (root </> "out/app.dll")); resolve }
+        let lib = fsc { targetfwk "netstandard2.0"; target Library; src (!! "fs/*.fs"); out (File.make (root </> "out/lib.dll")); resolve }
+        let build label edited =
+            Directory.CreateDirectory (root </> "out") |> ignore
+            for f in [ "out/app.dll"; "out/lib.dll" ] do File.Delete (root </> f)
+            x.Run label [] [ label ] [ label => recipe {
+                let! c = app
+                let! f = lib
+                do! Lock.build "locks/app.json" (Lock.Compilation.Csc (if edited then { c with Sources = c.Sources @ [ slashed root + "/extra/X.cs" ] } else c))
+                do! Lock.build "locks/lib.json" (Lock.Compilation.Fsc (if edited then { f with Fsc.Sources = f.Sources @ [ slashed root + "/fs2/x.fs" ] } else f)) } ]
+        let lock name = File.ReadAllText (root </> "locks" </> name + ".json")
+        build "edited" true
+        Assert.That(typeNames "out/app.dll", Is.EqualTo [ "A"; "X" ])
+        for line in [ "src/A.cs"; "extra/X.cs" ] do Assert.That(lock "app", Does.Contain ("\"$(ProjectRoot)/" + line + "\""))
+        for line in [ "fs/a.fs"; "fs2/x.fs" ] do Assert.That(lock "lib", Does.Contain ("\"$(ProjectRoot)/" + line + "\""))
+        Directory.Delete (root </> "locks", true)
+        build "plain" false
+        Assert.That(lock "app", Does.Contain "\"$(ProjectRoot)/src/*.cs\"")
+        let e = Assert.Throws<XakeException>(fun () -> build "drift" true)
+        Assert.That(e.Data0, Does.Contain "+ $(ProjectRoot)/extra/X.cs")
+
+    /// What the library itself does to a resolved compilation: a generated file beside the masks
+    /// keeps them; other paths are other files.
+    [<Test>]
+    member x.``a generated file keeps the masks, moved sources do not``() =
+        write "src/A.cs" (cs "A")
+        let c = x.Resolve (!! "src/*.cs")
+        let slashed (s: string) = s.Replace ('\\', '/')
+        let roots = Roots.builtin root
+        let lines (c: Csc) =
+            (Lock.parse roots (Lock.format roots { Configuration = ""; Properties = []; Entries = [ Lock.ofCsc c ] })).Entries.Head.Compilation.Sources
+            |> List.map (fun s -> s.Substring ((slashed root).Length + 1)) |> String.concat "; "
+        let generated = slashed root + "/obj/G.cs"
+        Assert.That(lines { c with Sources = generated :: c.Sources; Generated = [ generated, "" ] }, Is.EqualTo "obj/G.cs; src/*.cs")
+        Assert.That(lines (Csc.mapPaths (fun p -> p.Replace ("/src/A.cs", "/moved/A.cs")) c), Is.EqualTo "moved/A.cs")
+        Assert.That(lines (Csc.mapPaths id c), Is.EqualTo "src/*.cs")
+
+    /// A file whose name looks like a mask, in a list: a file, however the lock is built.
+    [<Test; Category("Integration")>]
+    member x.``a listed file with brackets in its name``() =
+        write "src/A.cs" (cs "A")
+        write "src/B[1].cs" (cs "B")
+        let rs =
+            [ "out/block/P.dll" ..> csc { targetfwk "netstandard2.0"; target Library; grefs [ "netstandard.dll" ]; src (!! "src/A.cs" ++ @"src/B\[1\].cs"); lock "locks/P.json" }
+              "out/locks/P.dll" ..> Locks.compileAs "locks/P.json" "netstandard2.0" [] ]
+        x.Run "block" [] [ "out/block/P.dll" ] rs
+        x.Run "locks" [] [ "out/locks/P.dll" ] rs
+        for path in [ "out/block/P.dll"; "out/locks/P.dll" ] do Assert.That(typeNames path, Is.EqualTo [ "A"; "B" ], path)
+        // gone, it is a missing file, not a mask that names nothing
+        File.Delete (root </> "src/B[1].cs")
+        let e = Assert.Throws<XakeException>(fun () -> x.Run "missing" [] [ "out/block/P.dll" ] rs)
+        Assert.That(e.Data0, Does.Contain "B[1].cs")
 
     /// Without a lock too: `csc` and `fsc` depend on the masks of `src` and `resources`.
     [<Test; Category("Integration")>]

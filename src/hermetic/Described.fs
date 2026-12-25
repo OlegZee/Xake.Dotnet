@@ -561,7 +561,7 @@ module Described =
     /// they start with the real path of the project folder `dir`, or of a folder above it, whose
     /// `(`, `[` or `{` are characters of a name (`MaskText.escapeShared`).
     let private expandSources (dir: string) (masks: string list) : Recipe<ExecContext, string list> =
-        MaskText.ofSources dir masks |> expand
+        MaskText.ofLines dir masks |> expand
 
     /// The generated folder of a described compilation: `obj/xake/<key>/<framework>[/<config>]`
     /// under the build's project root (`ProjectPlan.generatedKey`).
@@ -757,7 +757,7 @@ module Described =
     /// The sources of an F# description as a fileset, in their order: file names, masks, and excludes
     /// with `!`, after the real path of the project folder `dir`.
     let private masksOf (dir: string) (sources: string list) =
-        MaskText.ofSources dir sources
+        MaskText.ofLines dir sources
         |> List.fold (fun fs m -> if m.StartsWith "!" then fs - m.Substring 1 else fs + m) Fileset.Empty
 
     /// The description a block names (`project`), or a failure saying which operation needs it.
@@ -819,7 +819,7 @@ module Described =
                     CommandArgs = settings.CommandArgs @ p.Args @ (p.Doc |> Option.map ((+) "/doc:") |> Option.toList) }
             let! c = Csc.ofSettings s
             let generated = p.Attributes |> Option.toList
-            return { c with Sources = (generated |> List.map fst) @ p.Sources; SourceMasks = []; Generated = generated @ c.Generated
+            return { c with Sources = (generated |> List.map fst) @ p.Sources; SourceMasks = None; Generated = generated @ c.Generated
                             Resources = c.Resources @ p.Resx; Directory = p.ProjectDir }
         }
 

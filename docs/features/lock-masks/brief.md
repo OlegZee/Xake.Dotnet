@@ -30,13 +30,26 @@ change of the mask itself is still a drift.
 **1. Tracking.** `ofSettings` reads `src` through `getFiles`. This fixes the case without a lock too,
 and lands in the same PR (owner).
 
-**2. `SourceMasks: string list`, a new field of `Csc` and `Fsc`,** filled by `ofSettings` from the `src`
-fileset: absolute masks in the order of the script, an exclude with `!`. The folders shared with the
-project root are its real path, the rest is mask text (escapes kept), whether the script wrote a relative
-mask, a `basedir`, or an absolute mask. Empty when no include has a
-wildcard. `Sources` keeps the files, in today's order, so the compiler's command line does not
-change. Because the masks travel with the resolved record, `resolve` followed by `Lock.record`,
-`Lock.build` or `Lock.verify` works without a new API.
+**2. `Sources` stay the files and the only truth; the masks are a stamp on them.** `SourceMasks:
+SourceMasks option`, a new field of `Csc` and `Fsc`, holds the masks together with the files they named. Its
+constructor is private: only `ofSettings` makes it. The member `Masks` returns the masks while `Sources`
+(generated files aside) are still the files of the stamp, else `[]`, and the lock asks only `Masks`. So a script
+that changes `Sources` voids the masks by that, and the lock records the files. The masks are absolute, in
+the order of the script, an exclude with `!`. The folders shared with the project root are its real path, the
+rest is mask text (escapes kept), whether the script wrote a relative mask, a `basedir`, or an absolute mask.
+There are none when no include has a wildcard. Because the stamp travels with the resolved record, `resolve`
+followed by `Lock.record`, `Lock.build` or `Lock.verify` works without a new API.
+
+Considered and rejected (2026-12-25, after an independent review):
+
+- *A plain list `SourceMasks: string list`* (the first version of PR #33): after `{ c with Sources = ... }` the lock
+  held the mask while another file was compiled, and the gate passed.
+- *One field of an algebraic type* (`File | Mask | Exclude`) in place of `Sources`: breaks a public core record in a
+  minor version; an entry read from a lock has no files yet, so reading its sources would throw; the
+  hermetic assembly would need a public way to make masks and files separately, which opens the hole again.
+  No script found (this repository, Xake, the wiki, 60 local scripts) changes or reads `Csc.Sources`.
+- *Masks kept in `Sources`, expanded by the runner*: `Args` would not be the command line, and the runner could not
+  tell the mask `B[1].cs` from the file.
 
 **3. The lock** writes the masks into `Sources`, in the form a C# description's lock has today (owner,
 2026-12-25: the same as the project files; no new key):
@@ -63,7 +76,7 @@ the order to the fileset, and keeps doing so.
 - An existing lock reads and gates as before, including its failure on an added file, until it is
   recorded again (`update-locks`); then its `Sources` changes once.
 - An older `Xake.Dotnet` cannot build such a lock: it reports every file as a difference.
-- A script that builds a whole `Csc` / `Fsc` record by hand needs the new field; `{ c with ... }` does not.
+- A script that builds a whole `Csc` / `Fsc` record by hand needs the new field (`SourceMasks = None`); `{ c with ... }` does not.
 
 ## The price
 

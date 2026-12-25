@@ -17,8 +17,10 @@ for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
 - Existing locks work as they did (compared by the files) until they are recorded again
   (`update-locks`): `Sources` then changes once. An older `Xake.Dotnet` does not match a lock with masks.
 - **What is given up:** a new source file no longer shows in the lock's diff, and CI does not stop on it.
+- `Sources` of `Csc` / `Fsc` stay the files that are compiled. The new member `Masks` gives the masks they
+  stand for, `[]` once a script has changed `Sources`: the lock then records the files, as before.
 - `Csc` and `Fsc` have a new field, `SourceMasks` (after `Sources`): a script that builds the whole record by
-  hand adds `SourceMasks = []`; `{ c with ... }` is unaffected.
+  hand adds `SourceMasks = None`; `{ c with ... }` is unaffected.
 
 ### Fixes
 

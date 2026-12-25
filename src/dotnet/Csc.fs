@@ -270,6 +270,25 @@ module internal CscSections =
             else [ option ])
 
 /// <summary>
+/// The masks of a `src` fileset together with the files they named when it was read. Made only
+/// by `ofSettings`, so the two always belong together: a compilation whose `Sources` were changed since
+/// (`{ c with Sources = ... }`, `mapPaths`) no longer matches the files here, and its masks are void.
+/// </summary>
+type SourceMasks = private { Lines: string list; Files: string list } with
+    /// `None` without masks.
+    static member internal Of (masks: string list) (files: string list) =
+        if List.isEmpty masks then None else Some { Lines = masks; Files = files }
+    /// The masks (absolute, in order, an exclude with `!`) if `sources`, the files of `generated`
+    /// aside, are still the files they named; else `[]`.
+    static member internal For (masks: SourceMasks option) (sources: string list) (generated: (string * string) list) =
+        match masks with
+        | None -> []
+        | Some m ->
+            let names = generated |> List.map fst |> Set.ofList
+            let own = List.filter (names.Contains >> not)
+            if own sources = own m.Files then m.Lines else []
+
+/// <summary>
 /// A resolved C# compilation: exactly what the compiler is handed. `Options`, `Defines`,
 /// `Sources` and the references and analyzers of `Dependencies` together are the exact
 /// command line (`Args` rebuilds it): `Options` holds every argument that is not one of those
@@ -297,10 +316,9 @@ type Csc = {
     Defines: string list
     /// Source files, absolute
     Sources: string list
-    /// The masks `Sources` was read from (`src` with a wildcard): absolute, in order, an exclude
-    /// with `!`. A lock keeps them in place of the files. `[]` when the sources are a list, or
-    /// come from anywhere but a `src` fileset. Not a part of the command line.
-    SourceMasks: string list
+    /// The masks the sources were read from, when `src` has a wildcard. `Sources` are what is
+    /// compiled; the masks count only while they still name them (`Masks`)
+    SourceMasks: SourceMasks option
     /// Inputs generated ahead of the compile (assembly attributes, the editorconfig msbuild
     /// derives from properties), by path, with their content; `Csc.run` writes each back
     /// when it is missing or differs
@@ -319,6 +337,9 @@ type Csc = {
     /// The exact command line, paths absolute (rebuilt from `Options` and the sections)
     member this.Args =
         CscSections.args this.Options this.Defines this.Sources this.Dependencies.References this.Dependencies.Analyzers
+    /// The masks `Sources` stand for (absolute, in order, an exclude with `!`), which a lock keeps in
+    /// place of the files; `[]` when the sources are a list or were changed after `resolve`
+    member this.Masks = SourceMasks.For this.SourceMasks this.Sources this.Generated
     /// The `/out:` path, if the options carry one
     member this.Output = CscArgs.switchValues "out" this.Options |> List.tryHead
 
@@ -415,7 +436,7 @@ module Csc =
           Options = List.ofSeq options
           Defines = List.ofSeq defines
           Sources = List.ofSeq sources
-          SourceMasks = []
+          SourceMasks = None
           Generated = []
           Resources = []
           RuntimeConfig = None
@@ -458,8 +479,6 @@ module Csc =
         { c with
             Options = c.Options |> List.map (fun o -> if isMarker o then o else CscArgs.parse o |> CscArgs.mapPaths f |> CscArgs.format)
             Sources = c.Sources |> List.map f
-            // masks are no paths: they stay only while the files they name do
-            SourceMasks = (if c.Sources |> List.map f = c.Sources then c.SourceMasks else [])
             Generated = c.Generated |> List.map (fun (path, content) -> f path, content)
             Resources = c.Resources |> List.map (fun (resx, resources) -> f resx, f resources)
             RuntimeConfig = c.RuntimeConfig |> Option.map f
@@ -721,7 +740,7 @@ module Csc =
                     Name = Path.GetFileNameWithoutExtension outFile.Name
                     Framework = (match targetFramework with null -> "" | fwk -> fwk)
                     Directory = options.ProjectRoot
-                    SourceMasks = Impl.sourceMasks options.ProjectRoot settings.Src
+                    SourceMasks = SourceMasks.Of (Impl.sourceMasks options.ProjectRoot settings.Src) composed.Sources
                     Resources = resources
                     RuntimeConfig = runtimeConfig
                     Dependencies =

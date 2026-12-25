@@ -86,6 +86,11 @@ module internal MaskText =
     let ofSources (dir: string) (lines: string list) =
         lines |> List.map (fun m -> if m.StartsWith "!" then "!" + escapeShared dir (m.Substring 1) else escapeShared dir m)
 
+    /// `ofSources` for lines about to be read from disk. A list of files is written in a lock as it
+    /// is, so a line that is the name of an existing file (`src/B[1].cs`) is that file, not a mask.
+    let ofLines (dir: string) (lines: string list) =
+        List.map2 (fun (line: string) mask -> if isMask mask && File.Exists line then ofPath line else mask) lines (ofSources dir lines)
+
     /// <summary>
     /// The fileset absolute C# source masks name (`expand`), `None` without an include. The masks
     /// are Xake masks with `/` (D45: reserved characters of real paths escaped); the base is the

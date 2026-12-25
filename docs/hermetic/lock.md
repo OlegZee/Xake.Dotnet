@@ -1811,8 +1811,17 @@ description has: absolute, in order, an exclude with `!`:
   `update-locks`.
 - **Compilation.** The recorded entry with the files the block has just read through the masks, in the
   fileset's order. `Lock.compile` of a lock on its own reads the masks from the lock.
-- **In the API.** `Csc.SourceMasks` / `Fsc.SourceMasks` carry them from `resolve` to `Lock.record`,
-  `Lock.verify` and `Lock.build`; `Sources` are always files there.
+- **In the API.** `Sources` of a `Csc` / `Fsc` are the files that are compiled, and the only source of
+  truth. `c.Masks` are the masks they stand for; `resolve` followed by `Lock.record`, `Lock.verify` or
+  `Lock.build` keeps them. They count only while they still name the same files. A script that changes
+  the sources gets files in the lock:
+
+```fsharp
+let! c = csc { src !!"src/*.cs"; ...; resolve }
+do! Lock.record "a.json" (Lock.Compilation.Csc c)                 // "Sources": [ "$(ProjectRoot)/src/*.cs" ]
+let c = { c with Sources = c.Sources @ [ "/repo/extra/X.cs" ] }
+do! Lock.record "b.json" (Lock.Compilation.Csc c)                 // "Sources": [ "$(ProjectRoot)/src/A.cs", "$(ProjectRoot)/extra/X.cs" ]
+```
 
 ### What a locked compile depends on
 

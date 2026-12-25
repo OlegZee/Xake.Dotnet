@@ -177,7 +177,7 @@ module internal Impl =
                 ()
         }
 
-    /// The masks of a source fileset as a lock keeps them (`Csc.SourceMasks`): absolute, in
+    /// The masks of a source fileset as a lock keeps them (`Csc.Masks`): absolute, in
     /// order, an exclude with `!`. The folders a mask shares with the project root are written as
     /// they are on disk (a lock puts `$(ProjectRoot)` there), the rest is mask text; a
     /// description's masks have the same form. `[]` for a fileset without a wildcard, and for a
