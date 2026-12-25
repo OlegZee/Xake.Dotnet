@@ -24,6 +24,10 @@ for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
 
 ### Fixes
 
+- **A package version changed in a description reaches the lock.** `Locks.generate` kept the version the lock had: with
+  `FSharp.Core` changed from 8.0.100 to 8.0.200, `update-locks` left 8.0.100 without a word until `LOCK_REFRESH` named
+  the package. Now only a floating version (`8.0.*`, or none) is kept, while it still fits. The next `update-locks` may
+  therefore change locks that had stayed behind their descriptions.
 - **A file added under a mask of `src` or `resources` reruns the compile**, with or without a lock.
   `csc` and `fsc` recorded the files they found but not the mask, so the target looked up to date.
 - **The build that records a lock depends on it.** Editing or deleting the lock after that build

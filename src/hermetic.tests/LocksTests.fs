@@ -82,6 +82,30 @@ type ``Lock generation``() =
         Assert.That(versions (Some "Other, FSharp.Core"), Is.EqualTo [ "8.0.*"; "1.0" ])
         Assert.That(versions (Some "*"), Is.EqualTo [ "8.0.*"; "1.0" ])
 
+    /// What the description says wins over the lock: only a version it leaves open is kept, and only
+    /// while it still fits.
+    [<TestCase("8.0.200", "8.0.200")>]           // raised
+    [<TestCase("8.0.50", "8.0.50")>]             // lowered
+    [<TestCase("8.0.100", "8.0.100")>]
+    [<TestCase("[8.0.50]", "[8.0.50]")>]
+    [<TestCase("[5.0.0, 9.0)", "[5.0.0, 9.0)")>] // a range has one answer, its lowest version
+    [<TestCase("8.0.*", "[8.0.100]")>]           // floats, and the locked version fits
+    [<TestCase("8.*", "[8.0.100]")>]
+    [<TestCase("*", "[8.0.100]")>]
+    [<TestCase("8.1.*", "8.1.*")>]               // floats elsewhere
+    [<TestCase("[8.0.*, 9.0)", "[8.0.100]")>]
+    [<TestCase("", "[8.0.100]")>]                // no version declared
+    member x.``a declared version wins over the locked one``(declared: string, expected: string) =
+        let version = if declared = "" then None else Some declared
+        let kept : Lock.Package list = [ { Id = "P"; Version = "8.0.100"; Sha512 = ""; Direct = true; DependsOn = [] } ]
+        Assert.That((Locks.keptVersions None kept [ { Id = "P"; Version = version; Private = false } ]).Head.Version, Is.EqualTo (Some expected))
+
+    [<Test>]
+    member x.``a locked preview does not fit a version that floats over releases``() =
+        let kept : Lock.Package list = [ { Id = "P"; Version = "5.0.0-preview.2"; Sha512 = ""; Direct = true; DependsOn = [] } ]
+        let version v = (Locks.keptVersions None kept [ { Id = "P"; Version = Some v; Private = false } ]).Head.Version.Value
+        Assert.That([ version "5.*"; version "5.*-*" ], Is.EqualTo [ "5.*"; "[5.0.0-preview.2]" ])
+
     [<Test>]
     member x.``the hermetic fixture describes src/hermetic``() =
         let path = fixtures </> "hermetic" </> Description.FileName

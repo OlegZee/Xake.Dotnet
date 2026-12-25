@@ -89,16 +89,31 @@ module Locks =
             v.Split ([| ','; ';'; ' ' |], System.StringSplitOptions.RemoveEmptyEntries)
             |> Array.exists (fun s -> s.Trim () = "*" || same (s.Trim ()) id)
 
+    /// Whether the lock may keep `locked` for a package declared as `declared`: only when the
+    /// declaration leaves the version open (none, or a floating `8.0.*`) and `locked` still fits it.
+    /// Any other declaration (`8.0.200`, `[5.0.0, 6.0)`) names its version, its lowest, by itself.
+    let private keeps (declared: string option) (locked: string) =
+        match declared |> Option.map (fun v -> v.Trim ()) with
+        | None | Some "" -> true
+        | Some v ->
+            match v.IndexOf '*' with
+            | -1 -> false
+            | star ->
+                let fixedPart = v.Substring(0, star).TrimStart('[', '(', ' ')
+                locked.StartsWith (fixedPart, System.StringComparison.OrdinalIgnoreCase)
+                && (v.Contains "-" || not (locked.Contains "-"))
+
     /// <summary>
-    /// The packages handed to restore: `declared` with the version a lock already holds
-    /// (`kept`, from the current lock's entry) as exact (`[v]`), unless `refresh` (the value of
-    /// `LOCK_REFRESH`) names the id or is `*` -- then as declared, so a floating version floats
-    /// again. A package the lock does not hold is passed as declared. Pure.
+    /// The packages handed to restore: `declared`, a floating version as the exact one a lock
+    /// already holds (`kept`, from the current lock's entry; `[v]`) while that fits the
+    /// declaration (`keeps`), so that an update does not move a package nobody asked for. With
+    /// `refresh` (the value of `LOCK_REFRESH`) naming the id, or `*`, it floats again. A version
+    /// the description names, or a package the lock does not hold, is passed as declared. Pure.
     /// </summary>
     let keptVersions (refresh: string option) (kept: Lock.Package list) (declared: Description.Package list) =
         declared |> List.map (fun p ->
             match kept |> List.tryFind (fun k -> same k.Id p.Id) with
-            | Some k when not (refreshed refresh p.Id) -> { p with Version = Some ("[" + k.Version + "]") }
+            | Some k when keeps p.Version k.Version && not (refreshed refresh p.Id) -> { p with Version = Some ("[" + k.Version + "]") }
             | _ -> p)
 
     /// The recipes one after another, their results in order.
