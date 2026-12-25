@@ -97,11 +97,12 @@ type ``Solution of locked projects``() =
         x.Run "lock-again" [ s ] (Solution.lock s "Release")
         x.Run "build-again" [ s ] (Solution.build s "Release")
 
-    /// The newest installed SDK of a major version, pinned in the test's `global.json`; without one the test is skipped.
+    /// The newest installed SDK of a major version an import runs on (8.0.300+), pinned in the test's `global.json`;
+    /// without one the test is skipped.
     member private _.PinSdk (major: int) =
         let sdks =
             DirectoryInfo(Option.get (DotNetFwk.dotnetRoot ()) </> "sdk").GetDirectories ()
-            |> Array.choose (fun d -> match System.Version.TryParse d.Name with | true, v when v.Major = major -> Some v | _ -> None)
+            |> Array.choose (fun d -> match System.Version.TryParse d.Name with | true, v when v.Major = major && v >= System.Version (8, 0, 300) -> Some v | _ -> None)
         if Array.isEmpty sdks then Assert.Ignore (sprintf "no .NET SDK %d on this machine" major)
         write "global.json" (sprintf """{ "sdk": { "version": "%O", "rollForward": "disable" } }""" (Array.max sdks))
 
@@ -130,7 +131,8 @@ type ``Solution of locked projects``() =
     /// NuGet does not fetch a package that is in the package folder already: the SDK's copy, left there by an earlier
     /// restore, is refused instead of recorded. The script may ask for that copy.
     [<Test; Category("Integration")>]
-    member x.``the SDK's own FSharp.Core in the package folder is refused``() =
+    member x.``the SDK's own FSharp.Core in the package folder is refused``([<Values(8, 10, 11)>] sdk: int) =
+        x.PinSdk sdk
         write "src/FLib/FLib.fsproj" (csproj "<TargetFramework>netstandard2.0</TargetFramework>" "<Compile Include=\"Lib.fs\" />")
         write "src/FLib/Lib.fs" "module FLib\nlet x = 1\n"
         let own = [ "DisableImplicitLibraryPacksFolder", "false" ]

@@ -12,8 +12,8 @@ machine failed with `expected sha512`.
 - A version the feed does not have: NU1102 when there is no higher one, else NU1603 and the next higher one (tried with
   `dotnet restore`, SDK 11).
 - A test that compares an import with `dotnet build` has to give both the same package folder: `~/.nuget/packages`
-  usually holds the SDK's copy (`FsprojImportTests`). A `~testout~` folder of an older checkout may hold it too: delete it.
+  usually holds the SDK's copy (`FsprojImportTests`).
 
 ## Next step
 
-`tracker.md`.
+PR #39 into `dev`: the merge is the owner's.

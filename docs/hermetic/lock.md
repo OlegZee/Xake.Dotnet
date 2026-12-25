@@ -341,7 +341,9 @@ Switching to NuGet changes every lock with a pack reference once, on its next im
 SDK carries a package of that version in `FSharp/library-packs/`: another file than nuget.org has, with another sha512.
 Both imports (`Import.record`, `Project.import`) hand msbuild `-p:DisableImplicitLibraryPacksFolder=true`, so the restore
 takes the package from the feed, as a build from the lock will. NuGet does not fetch a package the package folder has
-already, so a copy an earlier restore took from the SDK stops the import, which names the folder to delete. An SDK
+already, so a copy an earlier restore took from the SDK stops the import, which names the folder to delete. In a package folder
+shared with `dotnet build` or an IDE (`NUGET_PACKAGES` at the machine's cache) those bring the copy back with every new
+SDK; the build's own folder (`.packages`, the default) stays free of it. An SDK
 whose `FSharp.Core` the feed does not have fails the restore (NU1102), or gets the next higher version (NU1603). A
 script's own `DisableImplicitLibraryPacksFolder` in `Properties` wins: with `false` the SDK's copy is recorded, and the
 lock builds only where that copy is in the package folder.

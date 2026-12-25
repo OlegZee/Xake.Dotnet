@@ -82,6 +82,9 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
   `test-build::<project>` builds with `--no-restore` (two restores at once raced on
   `src/dotnet/obj/project.assets.json`, seen in CI's `xake-latest`), one build at a time (two at once raced on
   `src/dotnet/obj/`, MSB3030 for `Xake.Dotnet.pdb`, seen there too, 2026-12-25).
+- An import refuses the SDK's own copy of `FSharp.Core` in the package folder (`docs/features/fsharp-core-import/`). A
+  checkout whose tests ran before that has it in `src/dotnet.tests/~testout~/*/.packages/fsharp.core/`, and tests that
+  import F# projects fail there: delete `~testout~`.
 - The self-build's locks name the compiler package `Xake.FSharp.Compiler` 10.0.403 (`FSC_TOOLSET` in
   `build.fsc.fsx`), not an SDK: any SDK runs the script, given a .NET 10 runtime, 10.0.14 or newer,
   for fsc itself.
