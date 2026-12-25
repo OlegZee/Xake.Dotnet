@@ -582,7 +582,7 @@ module Locks =
                 let msg = staleMessage lockPath entry changed
                 let! stale = Var.read<string> "LOCK_STALE"
                 let! ci = Lock.underCi
-                if staleWarns stale ci then do! trace Warning "%s" msg
+                if staleWarns stale ci then do! Lock.warnUser msg
                 else
                     do! trace Error "%s" msg
                     failwith msg
@@ -613,7 +613,7 @@ module Locks =
                         entry.Name entry.Framework lockPath (String.concat "; " changed)
                 let! stale = Var.read<string> "LOCK_STALE"
                 let! ci = Lock.underCi
-                if staleWarns stale ci then do! trace Warning "%s" msg
+                if staleWarns stale ci then do! Lock.warnUser msg
                 else
                     do! trace Error "%s" msg
                     failwith msg

@@ -37,7 +37,8 @@ Package readme with the task overview: [src/dotnet/readme.md](src/dotnet/readme.
 [docs/tasks.md](docs/tasks.md) (the task reference: `csc`, `fsc`, `msbuild`, `resgen`, script variables),
 [docs/dotnet-build.md](docs/dotnet-build.md) (toolchain discovery),
 [docs/description.md](docs/description.md) (project descriptions),
-[docs/hermetic/README.md](docs/hermetic/README.md) (reproducible builds). The engine, its
+[docs/hermetic-guide.md](docs/hermetic-guide.md) (locked, reproducible builds: the guide),
+[docs/hermetic/README.md](docs/hermetic/README.md) (its reference). The engine, its
 docs and the wiki live in [OlegZee/Xake](https://github.com/OlegZee/Xake).
 
 ## Building

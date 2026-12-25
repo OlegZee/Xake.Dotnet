@@ -173,132 +173,9 @@ where that SDK is installed`.
 
 ## B. Developer: an imported msbuild project
 
-### What the lock records
-
-`Project.import` runs one restore per project and one design-time build per framework (the
-compiler reports its command line instead of running), and writes one lock for the whole
-project set ([lock.md](lock.md)). Per entry, i.e. per (project, framework):
-
-| Section | Content |
-|---|---|
-| `Compilation` | msbuild's exact command line, split into options, defines, sources; generated files (`AssemblyInfo.cs`, ...) with their content; resx pairs |
-| `Dependencies.Compiler` | the compiler msbuild would run, path, SHA-256, version |
-| `Dependencies.References`, `Analyzers` | every file, with SHA-256 (project references have an empty hash) |
-| `Dependencies.Packages` | the restore graph from `project.assets.json`: id, version, nupkg sha512 from the cache, direct or transitive, edges |
-| `Evaluation` | project file, imported msbuild files with SHA-256, `Sdk` (the SDK that evaluated it), `SdkPin` (from `global.json`), a few properties |
-
-An entry whose compiler or analyzers come from the SDK gets the SDK as a prerequisite
-(`Dependencies.Prerequisites`) when `global.json` pins it exactly; otherwise the import warns
-`'<name>': depends on the .NET SDK <v> but global.json does not pin it exactly; the lock will
-only build where that SDK is installed`. A toolset project that is not pinned gets `the SDK is
-not pinned (...) -- the lock's compiler (...) will drift with every SDK the machine picks`.
-
-### Two ways to wire the import
-
-**As a file rule over the lock** (the guide's and `import.fsx`'s pattern):
-
-```fsharp
-"locks/hello.json" ..> recipe {
-    let! lockFile = getTargetFile ()
-    do! Project.import {
-        Project.ImportOptions.Default with
-            Projects = [ "src/Hello/Hello.csproj" ]
-            Frameworks = [ "netstandard2.0" ]
-            Output = File.getSysFileName lockFile }
-}
-```
-
-Locally this is convenient: the import re-runs when a project file, an imported msbuild file or
-the git commit changes (`Project.import` `needFiles` `HEAD` and its ref file). But the lock is
-then a build product. On a fresh clone there is no `.xake` database, the rule reports "Not built
-yet", and the import **runs again and overwrites the committed lock** **(run)**: on CI that
-means msbuild, a NuGet restore, and a build from a lock nobody reviewed. It also re-imports
-after every commit.
-
-**As a deliberate update target** (recommended once the lock is committed). No rule produces
-the lock, so the build reads it as a plain file, and a missing lock fails with
-`Neither rule nor file is found for '<path>/locks/hello.json'`, exit code 2 **(run)**:
-
-```fsharp
-let lockPath = "locks/hello.json"
-
-let importInto (output: string) = recipe {
-    let! options = getCtxOptions ()
-    do! Project.import {
-        Project.ImportOptions.Default with
-            Projects = [ "src/Hello/Hello.csproj" ]
-            Frameworks = [ "netstandard2.0" ]
-            Output = System.IO.Path.Combine (options.ProjectRoot, output) }
-}
-
-do xakeScript {
-    rules [
-        // the only place that writes the lock: run it, review the diff, commit
-        "update-locks" => importInto lockPath
-
-        // compares a fresh import with the committed lock; writes only under obj/
-        "check-locks" => recipe {
-            let fresh = "obj/xake/check/hello.json"
-            do! importInto fresh
-            let! options = getCtxOptions ()
-            let! roots = Roots.current
-            let read (p: string) = Lock.read roots (System.IO.Path.Combine (options.ProjectRoot, p))
-            let committed, current = read lockPath, read fresh
-            let key (e: Lock.Entry) = e.Name, e.Framework
-            let diffs =
-                [ for e in current.Entries do
-                    match committed.Entries |> List.tryFind (fun c -> key c = key e) with
-                    | Some c -> for d in Lock.diff c e -> sprintf "%s (%s): %s" e.Name e.Framework d
-                    | None -> yield sprintf "+ entry %s (%s)" e.Name e.Framework
-                  for c in committed.Entries do
-                    if not (current.Entries |> List.exists (fun e -> key e = key c)) then
-                        yield sprintf "- entry %s (%s)" c.Name c.Framework ]
-            if not (List.isEmpty diffs) then
-                failwithf "%s is stale; run update-locks and commit:\n%s" lockPath (String.concat "\n" diffs)
-        }
-
-        "build" => recipe {
-            let! lock = Lock.load lockPath
-            for entry in lock.Entries do
-                do! Lock.compile entry
-        }
-    ]
-}
-```
-
-(run) for all three targets. `Output` is made absolute because `Project.import` writes it as
-given, relative to the process's current directory. Adding a `PackageReference` and running
-`check-locks` gave:
-
-```
-[ERROR] Error 'locks/hello.json is stale; run update-locks and commit:
-Hello (netstandard2.0): - Reference /Users/olegz/.nuget/packages/system.buffers/4.5.1/ref/netstandard2.0/System.Buffers.dll
-Hello (netstandard2.0): + Reference /Users/olegz/.nuget/packages/system.buffers/4.6.0/lib/netstandard2.0/System.Buffers.dll
-Hello (netstandard2.0): ~ Import /private/tmp/xake-imp2/src/Hello/Hello.csproj: a206...fefe -> 0b73...fa1e
-Hello (netstandard2.0): ~ Package System.Buffers: 4.5.1 -> 4.6.0'.
-```
-
-`check-locks` for an imported lock runs msbuild and a restore, so it needs the SDK and the
-feeds. `build` needs neither msbuild nor the project's own restore.
-
-### When to re-import
-
-Run `update-locks` after a change to a project file, `Directory.Build.props`/`.targets`,
-`Directory.Packages.props`, a package version, `global.json` (a new SDK means a new compiler),
-or the framework list. Files the import read are listed under `Evaluation.Imports`; a change to
-any of them shows in `check-locks` as `~ Import <path>`.
-
-A new build number is not a reason: with `Import.RecordOptions.VersionToken` the lock holds the
-version as a token and the build supplies the suffix ([versioning.md](versioning.md)). A new
-`VersionPrefix` is (it is in `Directory.Build.props`).
-
-### Projects that reference each other
-
-`build` above compiles entries in lock order. With `ProjectReference`s, a reference in the lock
-has no hash and points at the path msbuild would have built it at. Use one file rule per
-output and map the reference to the other entry's `/out:`: the rule in
-[../hermetic-guide.md](../hermetic-guide.md#6-building-from-an-imported-lock) (run by the maintainers on a
-three-project library repository, 36/36 byte-identical).
+The script, what to commit and when to import again: [the guide, section 2](../hermetic-guide.md#2-a-solution-of-project-files).
+What a lock of a project records: [lock.md](lock.md#recorded-locks-importrecord). A script on the older `Project.import`:
+[project-import.md](project-import.md). This section has the special cases.
 
 ### WPF projects
 
@@ -803,50 +680,15 @@ What breaks offline:
 | `the SDK is not pinned (...) -- the lock's compiler (...) will drift ...` (import warning) | no exact pin | `global.json` with `rollForward: "disable"` |
 | `'<name>': depends on the .NET SDK <v> but global.json does not pin it exactly; ...` (recording warning) | the entry names the SDK, no exact pin, so no prerequisite | `global.json` with `"version": "<v>", "rollForward": "disable"`, then re-record |
 
-More messages: [../hermetic-guide.md](../hermetic-guide.md#11-troubleshooting).
+More messages: [../hermetic-guide.md](../hermetic-guide.md#troubleshooting).
 
 ## Gaps
 
-What the product does not do yet, with the smallest change that would close each.
+What the product does not do yet.
 
-1. *(done)* **A missing lock is recorded on CI.** Under CI (`Lock.underCi`: the build variable
-   `CI`; the environment's through `var "CI" [Env "CI"]`) `Lock.buildWith` -- and so `Lock.build` and
-   `csc { lock }` -- fails on a missing lock naming it and "record it on a developer machine
-   and commit it"; `-d CI=off` opts out (D). `check-locks` and the `git status` step remain as
-   extra safety.
-2. *(in progress, PRs open)* **The import-as-file-rule pattern re-imports on every fresh clone** and overwrites the
-   committed lock (B). The guide and `import.fsx` present it as the way to wire an import.
-   Smallest fix: document the `update-locks` pattern as the default for committed locks; later,
-   a `Project.import` option that compares instead of writing (the imported `check-locks`).
-3. *(in progress, PRs open)* **No document-level diff.** An imported `check-locks` is 15 lines of script around
-   `Lock.diff` (B). Smallest fix: `Lock.diffDocuments : Document -> Document -> string list`,
-   keyed by (name, framework), reporting added and removed entries.
-4. *(in progress, PRs open)* **No one-call build for an imported lock.** `Lock.build` is for composed compilations;
-   an imported lock needs a loop over `Lock.compile`, and with project references the
-   per-output rule with `mapPaths` (B). Smallest fix: a `Lock.compileAll` that orders entries
-   by project reference and maps references to the other entries' `/out:`.
-5. *(done)* **`csc { lock }` cannot take `Restore.Options`.** `nofetch` after `lock` forbids
-   the network ([lock.md](lock.md#fetching-nofetch)); the folder is the build's
-   (`NUGET_PACKAGES`). `packageroot "<dir>"`, the per-target folder, was removed in 0.2.
-6. **Composed reference assemblies are restored outside the restore mechanism.**
-   `DotNetFwk`'s reference-assembly restore (`Microsoft.NETFramework.ReferenceAssemblies.*`,
-   `NETStandard.Library`) runs from the temp directory with a `PackageReference`, ignores the
-   repository's `nuget.config` and `Restore.Options.Enabled`, and swallows its error. It also
-   takes the newest version present in the cache. Smallest fix: route it through
-   `DotNetFwk.downloadPackages` (project root, exact version) and report the failure.
-7. **A package already in the folder is not sha512-checked**, and the nupkg is never
-   re-hashed: `.nupkg.metadata` is trusted (C). The per-file SHA-256 check still gates the
-   compile. Smallest fix: compare `contentHash` for every package the entry names, present or
-   not (one small file read each).
-8. *(done in PR #30)* Drift messages are printed with tokenized paths (`$(ProjectRoot)/...`).
-9. *(done in PR #30)* `Lock.verify` on a missing lock fails naming the path and `Lock.record`.
-10. **SBOM package-scope defaults are product-specific.** `Sbom.PackageScopeOptions.Default`
-    treats `DS.`, `Acme.` and `Initech.` as internal ids. Override `IsInternal` with
-    `Sbom.PackageScope.idPrefixes [ ... ]`. Smallest fix: an empty default.
-11. **Only `Sign.fakeSigner` ships.** A real signer (Azure Trusted Signing, a certificate
-    store) is the user's to provide ([signing.md](signing.md#4-out-of-scope-now-what-the-user-must-provide)).
-12. **Only what the compiler reads is restored**, not the whole package graph, so publishing
-    or running tests from the restored folder needs a `Restore.download` of the rest
-    ([restore.md](restore.md#left-open)).
-13. **The CI workflows above have not run.** Nothing in this repository runs a hermetic build
-    on GitHub Actions or GitLab CI yet; the first real run is the proof.
+- **Only `Sign.fakeSigner` ships.** A real signer (Azure Trusted Signing, a certificate store) is the
+  user's to provide ([signing.md](signing.md#4-out-of-scope-now-what-the-user-must-provide)).
+- **Only what the compiler reads is restored**, not the whole package graph, so publishing or running tests from the
+  restored folder needs a `Restore.download` of the rest ([restore.md](restore.md#left-open)).
+- **The CI workflows above have not run.** Nothing in this repository runs a hermetic build on GitHub Actions or
+  GitLab CI yet; the first real run is the proof.

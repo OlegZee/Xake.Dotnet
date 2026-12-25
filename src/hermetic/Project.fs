@@ -604,7 +604,7 @@ module Project =
                     | _ -> ()
                     if not hermetic then
                         for v in unpinned do
-                            do! trace Warning "%s" (Lock.sdkUnpinnedWarning entry.Name v)
+                            do! Lock.warnUser (Lock.sdkUnpinnedWarning entry.Name v)
 
                     // the evaluation's inputs, so that a Directory.Build.props edit re-imports
                     // and nothing else does
