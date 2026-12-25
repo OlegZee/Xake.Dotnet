@@ -124,6 +124,9 @@ Three naming facts the F# compiler settled, not the design:
 - `Description` is **not** part of the identity key — it is cosmetic metadata, and including it
   would re-sign every artifact on a description edit. Everything else the note lists is.
 
+Inside a script that opens `Xake.Hermetic.Dotnet`, do not name your own values `signer`, `store` or `budget`: they clash
+with the operations inside the block (FS3095).
+
 `Settings.Input` is a function, not a path, because the rule is a mask: the signed target
 `signed/X.dll` has to name its unsigned source `out/X.dll`, and that mapping is the script's,
 not the library's. Putting it in the settings record means **the executor and the rule body

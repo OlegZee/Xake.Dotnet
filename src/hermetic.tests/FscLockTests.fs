@@ -232,7 +232,7 @@ type ``Fsc lock``() =
             let entry = (Lock.read (Roots.builtin root) full).Entries |> List.exactlyOne
             Assert.That(entry.Prerequisites, Is.Empty)
             Assert.That(File.ReadAllText full, Does.Not.Contain "Prerequisites")
-            Assert.That(File.ReadAllText "flock-q.log", Does.Match "'FLockQ': depends on the \\.NET SDK [^ ]+ but global\\.json does not pin it exactly; the lock will only build where that SDK is installed")
+            Assert.That(File.ReadAllText "flock-q.log", Does.Match "\\[MSG\\].*warning: 'FLockQ': depends on the \\.NET SDK [^ ]+ but global\\.json does not pin it exactly; the lock will only build where that SDK is installed")
         finally
             try Directory.Delete (root, true) with _ -> ()
 
