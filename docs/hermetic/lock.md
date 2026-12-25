@@ -337,6 +337,15 @@ before 0.8: an offline import), and a script's own `NetCoreTargetingPackRoot` in
 wins over the default. The pack versions follow the SDK; an exact `global.json` pin fixes them.
 Switching to NuGet changes every lock with a pack reference once, on its next import.
 
+**`FSharp.Core`: from the feed.** An F# project that names no version of `FSharp.Core` gets the one of its SDK, and the
+SDK carries a package of that version in `FSharp/library-packs/`: another file than nuget.org has, with another sha512.
+Both imports (`Import.record`, `Project.import`) hand msbuild `-p:DisableImplicitLibraryPacksFolder=true`, so the restore
+takes the package from the feed, as a build from the lock will. NuGet does not fetch a package the package folder has
+already, so a copy an earlier restore took from the SDK stops the import, which names the folder to delete. An SDK
+whose `FSharp.Core` the feed does not have fails the restore (NU1102), or gets the next higher version (NU1603). A
+script's own `DisableImplicitLibraryPacksFolder` in `Properties` wins: with `false` the SDK's copy is recorded, and the
+lock builds only where that copy is in the package folder.
+
 **.NET Framework reference assemblies: from the package on every OS**
 (`RecordOptions.NetFxReferenceAssemblies`). A `net4*` project compiles against the reference
 assemblies of `Microsoft.NETFramework.ReferenceAssemblies.<moniker>`. Without help, msbuild takes

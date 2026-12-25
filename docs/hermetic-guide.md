@@ -145,19 +145,15 @@ The paths are yours: change the text and both the rules and the files follow. Th
 
 ### Before the first `update-locks`
 
-Two settings decide whether the locks of project files work on another machine:
+**Pin the SDK.** msbuild takes the compiler and analyzers from the SDK, so the locks of project files need that very
+version on another machine:
 
-1. **Pin the SDK.** msbuild takes the compiler and analyzers from the SDK, so the lock needs that very version:
+```json
+{ "sdk": { "version": "10.0.405", "rollForward": "disable" } }
+```
 
-   ```json
-   { "sdk": { "version": "10.0.405", "rollForward": "disable" } }
-   ```
-
-   Without the pin `update-locks` warns, and a machine without that SDK is told to install it. To need no
-   particular SDK, reference the compilers as packages ([how](hermetic/lock.md#prerequisites)).
-2. **Name the `FSharp.Core` version in F# projects**: `<PackageReference Update="FSharp.Core" Version="8.0.100" />`.
-   Left out, msbuild takes the copy in the SDK's own folder. It is not the file nuget.org has under that
-   version, and a clean machine stops with `FSharp.Core <v>: expected sha512 ..., got ...`.
+Without the pin `update-locks` warns, and a machine without that SDK is told to install it. To need no
+particular SDK, reference the compilers as packages ([how](hermetic/lock.md#prerequisites)).
 
 ### What happens on a change
 
@@ -291,7 +287,8 @@ Add `targetfwk` to the block, or set `NETFX-TARGET` for the whole script
 
 | Message | Cause |
 |---|---|
-| `FSharp.Core <v>: expected sha512 <a>, got <b>` | an F# project without a version for `FSharp.Core`, locked with the SDK's own copy of the package; name the version and update the locks (section 2) |
+| `FSharp.Core <v>: expected sha512 <a>, got <b>` | a lock written by `Xake.Dotnet` 5.1 or older, with the SDK's own copy of the package: update the locks. With a new lock, that copy is in this machine's package folder (`NUGET_PACKAGES` set to a shared one): delete `fsharp.core/<v>` there |
+| `FSharp.Core <v> in the package folder is the .NET SDK's own copy ...; delete '<dir>' and import again` | an earlier restore left that copy there, and NuGet does not fetch what it has; delete the folder the message names and update the locks |
 | `no Release lock for '<name>' ('<lock>'); update the locks ...` | a new project, or a lock that was not committed: run `update-locks` |
 | `project '<name>' is not in the lock (<entries>)` | wrong name, or a `csc { lock }` path shared by two blocks |
 | `project '<name>' is in the lock for N frameworks (...); ask for one with Lock.entryFor` | use `Lock.entryFor framework name` |
