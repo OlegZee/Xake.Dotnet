@@ -173,7 +173,7 @@ where that SDK is installed`.
 
 ## B. Developer: an imported msbuild project
 
-The script, what to commit and when to import again: [the guide, section 2](../hermetic-guide.md#2-a-solution-of-project-files).
+The script, what to commit and when to update the locks: [the guide, section 2](../hermetic-guide.md#2-a-solution).
 What a lock of a project records: [lock.md](lock.md#recorded-locks-importrecord). A script on the older `Project.import`:
 [project-import.md](project-import.md). This section has the special cases.
 

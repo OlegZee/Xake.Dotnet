@@ -8,6 +8,18 @@ for the hermetic part, in [docs/hermetic/history.md](hermetic/history.md).
 
 ## Unreleased
 
+### Before you update
+
+Scripts compile and committed locks build as they are, with these exceptions:
+
+- **A block with a source mask and a lock of 5.1 or older**, after a source file was added: the build now notices the file and
+  stops, `the resolved compilation differs from the lock`. It used to leave the file out without a word. Update the lock
+  once; it then holds the mask, and files come and go without it.
+- **The first `update-locks` of described projects** changes their locks: they gain their inputs, and a package version
+  that had stayed behind the description moves to it. From then on a changed description stops the build.
+- **A new lock is not for an older `Xake.Dotnet`**: 5.1 does not match a lock with masks. Update the team and CI together.
+- A script that writes out a whole `Csc` or `Fsc` record adds `SourceMasks = None`.
+
 ### `Solution`: the projects and the layout, said once
 
 - **`Solution`** replaces `lockOf`, `outOf` and the rules repeated in every script that builds from locks: the projects
