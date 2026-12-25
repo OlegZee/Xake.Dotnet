@@ -37,16 +37,19 @@ module internal MaskText =
             sb.ToString ()
         else text
 
-    /// Whether a mask segment is a pattern: `*`, `?`, or a class or braces not escaped with `\`.
-    let private isWild (segment: string) =
+    /// Whether mask text holds a wildcard: `*`, `?`, or a class or braces not escaped with `\`.
+    let isWild (text: string) =
         let rec scan i =
-            if i >= segment.Length then false
+            if i >= text.Length then false
             else
-                match segment.[i] with
+                match text.[i] with
                 | '\\' -> scan (i + 2)
                 | '*' | '?' | '[' | '{' -> true
                 | _ -> scan (i + 1)
         scan 0
+
+    /// Whether a line of a lock's `Sources` is a mask or an exclude, not a file.
+    let isMask (line: string) = line.StartsWith "!" || isWild line
 
     /// A mask split into its leading wildcard-free folder, as a real path (escapes resolved), and
     /// the rest from the first wildcard segment on, as mask text (`""` for a literal mask).
@@ -77,6 +80,50 @@ module internal MaskText =
         match rest with
         | "" -> ofPath full
         | rest -> (ofPath full).TrimEnd '/' + "/" + rest
+
+    /// The lines of a compilation's `Sources` as mask text: the folders each shares with the
+    /// compilation's folder `dir`, a real path, escaped (`escapeShared`).
+    let ofSources (dir: string) (lines: string list) =
+        lines |> List.map (fun m -> if m.StartsWith "!" then "!" + escapeShared dir (m.Substring 1) else escapeShared dir m)
+
+    /// `ofSources` for lines about to be read from disk. A list of files is written in a lock as it
+    /// is, so a line that is the name of an existing file (`src/B[1].cs`) is that file, not a mask.
+    let ofLines (dir: string) (lines: string list) =
+        List.map2 (fun (line: string) mask -> if isMask mask && File.Exists line then ofPath line else mask) lines (ofSources dir lines)
+
+    /// <summary>
+    /// The fileset absolute C# source masks name (`expand`), `None` without an include. The masks
+    /// are Xake masks with `/` (D45: reserved characters of real paths escaped); the base is the
+    /// leading wildcard-free folder of the first include, as a real path, and every mask is
+    /// made relative to it (the relative folder escaped again).
+    /// </summary>
+    let filesetOf (masks: string list) : Fileset option =
+        let split (mask: string) =
+            let isExclude = mask.StartsWith "!"
+            isExclude, (if isExclude then mask.Substring 1 else mask)
+        let entries = masks |> List.map split
+        match entries |> List.tryFind (fst >> not) with
+        | None -> None
+        | Some (_, first) ->
+            let baseDir =
+                match splitFixed first with
+                | dir, "" -> (Path.GetDirectoryName dir).Replace ('\\', '/')
+                | dir, _ -> dir
+            let relative (mask: string) =
+                let dir, rest = splitFixed mask
+                let rel =
+                    if dir = baseDir then "."
+                    elif dir.StartsWith (baseDir + "/") then dir.Substring (baseDir.Length + 1)
+                    else
+                        System.Uri.UnescapeDataString (
+                            (System.Uri (baseDir.TrimEnd '/' + "/")).MakeRelativeUri(System.Uri dir).ToString ())
+                match rel, rest with
+                | ".", r -> r
+                | r, "" -> ofPath r
+                | r, rest -> ofPath r + "/" + rest
+            entries |> List.fold (fun (fs: Fileset) (isExclude, mask) ->
+                if isExclude then fs - relative mask else fs + relative mask) (Fileset.(~+) baseDir)
+            |> Some
 
 /// <summary>
 /// The build variables Xake.Hermetic.Dotnet reads, as a schema a script MAY import:

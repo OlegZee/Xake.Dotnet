@@ -230,7 +230,8 @@ settings again and compares them with the lock:
 | It differs | the build fails with the differences |
 | A recorded reference or the compiler has different bytes | the build fails with a hash mismatch |
 
-A drift, for example a new source file `src/Extra.cs` matched by `src/*.cs`:
+A drift, for example another version of a referenced package or, in a block that lists its sources one by
+one, a new file `src/Extra.cs`:
 
 ```
 [ERROR] 2> 'app': the resolved compilation differs from the lock 'locks/app.json':
@@ -250,9 +251,16 @@ A hash mismatch:
 ```
 
 Every mismatching file is listed at once.
-Be aware: adding a new file that the glob matches does not by itself rerun the target (the
-fileset is expanded, not tracked). The gate fires the next time the target rebuilds for another
-reason. Run a check target (next section) in CI to catch it.
+
+**Sources given by a mask** (`src !!"src/*.cs"`) are recorded as the mask, not as the files it names:
+
+```json
+"Sources": [ "$(ProjectRoot)/src/*.cs" ]
+```
+
+A file added, renamed or removed under the mask reruns the target and is compiled; the lock stays
+as it is. Another mask in the script is a drift. A lock recorded before this (5.1 and older) holds the
+files and is compared by the files until it is recorded again. A list of files stays a list.
 
 `nofailonerror` in the block turns a drift into a logged error and compiles what the settings
 say, without touching the lock.

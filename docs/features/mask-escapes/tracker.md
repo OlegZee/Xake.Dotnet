@@ -5,7 +5,7 @@
 - [x] `filesOf` (`Csc.describedSettings`, `Fsc.describedSettings`, `Described`), `Locks.generate`'s `refFiles`: real paths through `PatternAst.escapePath`
 - [x] `Locks.versionIn`, `Locks.versionFor`: a root in a version mask expanded in mask spelling
 - [x] Tests: `braces and classes in sources, under any project root`, `a version mask may start with a script root` (both with a folder `(x86)[1]`); release notes
-- [ ] Owner: review, squash-merge
+- [x] PR #32 squash-merged into `dev` (`5d99def`)
 
 ## Later
 

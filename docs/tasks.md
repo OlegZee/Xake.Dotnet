@@ -78,7 +78,7 @@ Every operation of `csc {}`:
 | `target` | `TargetType` | `/target:`; resolved from the output name when left `Auto` |
 | `platform` | `TargetPlatform` | `/platform:` (default `AnyCpu`) |
 | `targetfwk` | `string` | framework to compile against: `net10.0`, `netstandard2.0`, `net-4.6.2`, ... (default: the `NETFX-TARGET` variable, else the SDK's own .NET framework) |
-| `src` | `Fileset` | source files |
+| `src` | `Fileset` | source files; a file added under a mask reruns the target (`resources` too) |
 | `ref` / `refs` / `refif` | `Fileset`; `refs` replaces, `refif` takes `bool * Fileset` | references from files |
 | `grefs` | `string list` | framework references by file name (e.g. `["System.dll"]`), resolved against the target framework's reference directory; not needed for a .NET target, whose whole targeting pack is referenced |
 | `resources` / `resourceslist` | `ResourceFileset` / list | embedded resources; a `.resx` is compiled to `.resources` first |
@@ -229,7 +229,7 @@ referenced implicitly, so this too needs nothing but the SDK, on any OS:
 | Operation | Value | Meaning |
 |---|---|---|
 | `targetfwk` | `string` | target framework (`net10.0`, `netstandard2.0`, `net-4.6.2`, ...); default: `NETFX-TARGET`, else the SDK's own .NET framework |
-| `src` | `Fileset` | sources, in compile order |
+| `src` | `Fileset` | sources, in compile order (a mask: in the fileset's order); a file added under a mask reruns the target |
 | `out` | `File` | output (default: the rule's target; the record's `Out` is a `File option`) |
 | `target` | `TargetType` | `Library`, `Exe`, ... (default: from the output's extension) |
 | `ref` / `refif` / `refs` | `Fileset` | add / add when / set references (`-r:`) |

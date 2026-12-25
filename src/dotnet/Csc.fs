@@ -270,6 +270,25 @@ module internal CscSections =
             else [ option ])
 
 /// <summary>
+/// The masks of a `src` fileset together with the files they named when it was read. Made only
+/// by `ofSettings`, so the two always belong together: a compilation whose `Sources` were changed since
+/// (`{ c with Sources = ... }`, `mapPaths`) no longer matches the files here, and its masks are void.
+/// </summary>
+type SourceMasks = private { Lines: string list; Files: string list } with
+    /// `None` without masks.
+    static member internal Of (masks: string list) (files: string list) =
+        if List.isEmpty masks then None else Some { Lines = masks; Files = files }
+    /// The masks (absolute, in order, an exclude with `!`) if `sources`, the files of `generated`
+    /// aside, are still the files they named; else `[]`.
+    static member internal For (masks: SourceMasks option) (sources: string list) (generated: (string * string) list) =
+        match masks with
+        | None -> []
+        | Some m ->
+            let names = generated |> List.map fst |> Set.ofList
+            let own = List.filter (names.Contains >> not)
+            if own sources = own m.Files then m.Lines else []
+
+/// <summary>
 /// A resolved C# compilation: exactly what the compiler is handed. `Options`, `Defines`,
 /// `Sources` and the references and analyzers of `Dependencies` together are the exact
 /// command line (`Args` rebuilds it): `Options` holds every argument that is not one of those
@@ -297,6 +316,9 @@ type Csc = {
     Defines: string list
     /// Source files, absolute
     Sources: string list
+    /// The masks the sources were read from, when `src` has a wildcard. `Sources` are what is
+    /// compiled; the masks count only while they still name them (`Masks`)
+    SourceMasks: SourceMasks option
     /// Inputs generated ahead of the compile (assembly attributes, the editorconfig msbuild
     /// derives from properties), by path, with their content; `Csc.run` writes each back
     /// when it is missing or differs
@@ -315,6 +337,9 @@ type Csc = {
     /// The exact command line, paths absolute (rebuilt from `Options` and the sections)
     member this.Args =
         CscSections.args this.Options this.Defines this.Sources this.Dependencies.References this.Dependencies.Analyzers
+    /// The masks `Sources` stand for (absolute, in order, an exclude with `!`), which a lock keeps in
+    /// place of the files; `[]` when the sources are a list or were changed after `resolve`
+    member this.Masks = SourceMasks.For this.SourceMasks this.Sources this.Generated
     /// The `/out:` path, if the options carry one
     member this.Output = CscArgs.switchValues "out" this.Options |> List.tryHead
 
@@ -411,6 +436,7 @@ module Csc =
           Options = List.ofSeq options
           Defines = List.ofSeq defines
           Sources = List.ofSeq sources
+          SourceMasks = None
           Generated = []
           Resources = []
           RuntimeConfig = None
@@ -579,7 +605,6 @@ module Csc =
     let private composeSettings (settings: CscSettingsType) : Recipe<ExecContext, Csc> =
         recipe {
             let! options = getCtxOptions()
-            let getFiles = toFileList options.ProjectRoot
 
             // the rule's targets: the output (the first that is not a runtimeconfig) and a
             // `.runtimeconfig.json` the rule may declare next to it
@@ -602,6 +627,7 @@ module Csc =
             // project -- `run`'s resource step compiles it on every run (written when it
             // changes) and `needFiles` the resx itself, so the engine (not this recipe) decides
             // when a resx edit reruns the compile.
+            do! Impl.trackResources settings.Resources
             let resNames = settings.Resources |> List.collect (Impl.collectResInfo options.ProjectRoot)
             // a `.restext` (text resources) is a resx for msbuild too (`ResxFormat.readText`)
             let isResx (_, file: File) = let name = File.getFileName file in Impl.endsWith ".resx" name || Impl.endsWith ".restext" name
@@ -621,8 +647,8 @@ module Csc =
                 @ (resxResources |> List.map (fun (manifestName, _, resourcesPath) -> manifestName, resourcesPath))
             let resources = resxResources |> List.map (fun (_, resx, resourcesPath) -> resx, resourcesPath)
 
-            let (Filelist src)  = settings.Src |> getFiles
-            let (Filelist refs) = settings.Ref |> getFiles
+            let! (Filelist src) = Impl.trackedFiles settings.Src
+            let (Filelist refs) = settings.Ref |> toFileList options.ProjectRoot
 
             // no `needFiles` here: `resolve` only describes the compilation. `run` needs
             // everything the command line reads (`CscArgs.inputs`: sources, references,
@@ -714,6 +740,7 @@ module Csc =
                     Name = Path.GetFileNameWithoutExtension outFile.Name
                     Framework = (match targetFramework with null -> "" | fwk -> fwk)
                     Directory = options.ProjectRoot
+                    SourceMasks = SourceMasks.Of (Impl.sourceMasks options.ProjectRoot settings.Src) composed.Sources
                     Resources = resources
                     RuntimeConfig = runtimeConfig
                     Dependencies =
