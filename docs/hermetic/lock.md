@@ -2017,8 +2017,9 @@ What `Locks.generate lockOf outOf config descriptionPath` does for the descripti
   type of C that A uses through B needs C (CS0234/CS0012, FS0074 otherwise). A's description
   names only B.
 - **Packages** come from `Described.restore` (an msbuild restore of a synthesized project). A
-  version the current lock's entry holds is passed as exact (`[v]`), so it stays when the
-  description floats (`8.0.*`) or a newer version appears. The build variable `LOCK_REFRESH`
+  version the description names (`8.0.200`, `[5.0.0, 6.0)`) is taken as it says. One it leaves open
+  (`8.0.*`, or none) stays at what the current lock's entry holds, passed as exact (`[v]`), while that
+  still fits: `8.1.*` moves a locked 8.0.100. (Up to 5.1.0 the locked version stayed in every case.) The build variable `LOCK_REFRESH`
   (the environment's only through `var "LOCK_REFRESH" [Env "LOCK_REFRESH"]`) re-resolves the named ids as declared (`FSharp.Core`,
   a comma/semicolon list, or `*` for all): `xake update-locks -d LOCK_REFRESH=FSharp.Core`.
   B's direct packages (from B's lock) flow into A's restore at B's locked version, as msbuild

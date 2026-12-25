@@ -837,8 +837,8 @@ explicit for the same reason as the import.
 - Each entry comes from `csc/fsc { targetfwk; out; ref; project; config; packages; resolve }`.
   So the lock is what the composed task would compile. `CSC_TOOLSET` applies to C# entries, `FSC_TOOLSET` to F# ones.
 - The entry has no `/out:` (`-o`). The output path belongs to the build (`Locks.compileAs`).
-- Packages come from `Described.restore`. A version that the current lock holds is passed as an
-  exact version, so it does not float. `LOCK_REFRESH=<ids|*>` lets the named packages resolve
+- Packages come from `Described.restore`. A floating version is passed as the
+  exact one the current lock holds, so it does not move. `LOCK_REFRESH=<ids|*>` lets the named packages resolve
   again.
 - A project reference gets a configuration (`Locks.refConfig`: the same, else `Release`, else
   `Debug`) and a framework (`Locks.nearestFramework`). The lock records the reference as the

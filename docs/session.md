@@ -63,7 +63,8 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 - `build.fsx` bootstraps on `Xake 5.0.0`; `build.fsc.fsx` on `Xake 5.0.0` + `Xake.Dotnet
   5.1.0`.
   `testjobs.fsx` has no `#r` of its own (loaded by both). The samples pin `Xake 5.0.0`.
-- `bump-base` still does not re-resolve Xake in the locks (checked again on the
+- (Fixed after 5.1.0 by `Locks.keptVersions`: a version the description names wins over the locked one. The script
+  needs it from a release: `build.fsc.fsx` runs on the published package.) `bump-base` still does not re-resolve Xake in the locks (checked again on the
   `Xake.Dotnet 5.0.0-preview.1` bootstrap, 2026-11-21, floor 5.0.0): it moves the floor and the
   description (keeping the BOM), then run `update-locks -d LOCK_REFRESH=Xake -d NUGET_FETCH=on`.
   The `LOCK_REFRESH` environment variable it sets does not reach the lock rule, which reads the
