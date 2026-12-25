@@ -1,6 +1,6 @@
 # `Project.import`: the older import
 
-Legacy: use `Import.record` for project files ([the guide, section 2](../hermetic-guide.md#2-a-solution-of-project-files)).
+Legacy: use `Solution`, or `Import.record`, for project files ([the guide, section 2](../hermetic-guide.md#2-a-solution)).
 `Project.import` still works, and its locks (`"Format": 1`, `"Legacy": "Project.import"`) are read. It writes one lock for
 many projects, and a build from it needs the hand-written rules below. The build does not notice a changed project
 file: run the import again, or a `check-locks`.

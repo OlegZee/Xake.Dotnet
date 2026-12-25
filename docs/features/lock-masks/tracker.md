@@ -9,7 +9,7 @@
 - [x] `Impl.sourceMasks` tested in `src/dotnet.tests` too, which CI runs on Windows
 - [x] A listed file with brackets in its name (`B[1].cs`) was dropped by `Locks.compileAs` after PR #32: `MaskText.ofLines`
 - [x] Docs, release notes
-- [ ] Owner: review, squash-merge
+- [x] PR #33 squash-merged into `dev` (`5b869a0`)
 
 ## Later
 

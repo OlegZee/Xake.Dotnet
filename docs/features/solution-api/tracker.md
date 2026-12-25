@@ -6,8 +6,8 @@
 - [x] `Solution` (`src/hermetic/Solution.fs`), `Import.recordWith` (no description), `Locks.compileFrom`
 - [x] Tests: `SolutionTests.fs`
 - [x] `hermetic/lock.md`, release notes
-- [ ] Owner: review, squash-merge (after PR #35)
-- [ ] The guide (PR #34): sections 2 and 3 become one script
+- [x] PR #36 squash-merged into `dev` (`a773a48`)
+- [x] The guide: sections 2 and 3 are one script
 - [ ] After a release: `build.fsc.fsx` on `Solution` (it runs on the published package)
 - [ ] A consumer's script on a preview
 

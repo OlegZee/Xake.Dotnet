@@ -90,6 +90,8 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Feature folders
 
+- `docs/features/solution-api/`: `Solution`, after 5.1.0, not released; open: `build.fsc.fsx` on it after a release, a
+  consumer's script on a preview.
 - `docs/features/lock-masks/`: source masks in the locks of plain blocks, after 5.1.0, not released; open:
   the "Later" items of its `tracker.md`.
 - `docs/features/mask-escapes/`: fixes after 5.1.0, not released; open: its `tracker.md` "Later" item.
@@ -105,7 +107,7 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
   (test projects on Windows: testhost x64 in `App/Content`).
 - Open bug (2026-12-25): `Import.record` of an F# project without a version for `FSharp.Core` takes the package from
   the SDK's `FSharp/library-packs/`; nuget.org has another file under that version, so a clean machine fails with
-  `expected sha512`. The guide says to name the version; a fix would be the global property
+  `expected sha512`. `Solution.lock` does the same. The guide says to name the version; a fix would be the global property
   `DisableImplicitLibraryPacksFolder=true` in the import (SDK 8, 10 and 11 have it; tried in a project file).
 - Open observation (2026-11-19, a consumer's Windows re-import): a lock whose only difference
   would be the importing SDK's patch version (`"Sdk": "8.0.427"` vs 8.0.428) is not rewritten;

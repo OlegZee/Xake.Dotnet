@@ -9,7 +9,7 @@ builds, and troubleshooting. The pages here are the reference.
 
 | Page | What is in it |
 |---|---|
-| [lock.md](lock.md) | the file format; `Import.record`, `Locks.generate`, `csc { lock }`; building from a lock, applications, run folders, satellites. The table at its top lists the API |
+| [lock.md](lock.md) | the file format; [`Solution`](lock.md#a-solution-solution), `Import.record`, `Locks.generate`, `csc { lock }`; building from a lock, applications, run folders, satellites. The table at its top lists the API |
 | [description.md](description.md) | `xake.project.json` with a lock: `config`, `packages`, the import that writes it (its fields: [../description.md](../description.md)) |
 | [versioning.md](versioning.md) | build numbers and suffixes without a new import |
 | [../legacy-projects.md](../legacy-projects.md) | old-style (non-SDK) project files |
