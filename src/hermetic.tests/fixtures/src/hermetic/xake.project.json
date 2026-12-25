@@ -20,6 +20,7 @@
     "Locks.fs",
     "Project.fs",
     "Import.fs",
+    "Solution.fs",
     "Sbom.fs",
     "Verify.fs",
     "StrongName.fs",

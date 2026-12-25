@@ -271,12 +271,18 @@ type ``Lock generation``() =
         generate "floating-1" []
         Assert.That(fsharpCore (), Is.EqualTo "8.0.100")
 
-        // the description floats now; the lock keeps its version and is not rewritten
+        // the description floats now; the lock keeps its version, and only the hash of the
+        // description it was made from is new
+        let withoutInputs () =
+            let doc = Lock.read (roots ()) lock
+            { doc with Entries = doc.Entries |> List.map (fun e -> { e with Evaluation = { e.Evaluation with Imports = [] } }) }
+        let before = withoutInputs ()
         let d = Description.read path
         Description.write path { d with Packages = [ { pinned with Version = Some "8.0.*" } ] } |> ignore
+        generate "floating-2" []
+        Assert.That(withoutInputs (), Is.EqualTo before)
         let stamp = File.GetLastWriteTimeUtc lock
         System.Threading.Thread.Sleep 1100
-        generate "floating-2" []
         generate "floating-3" [ "LOCK_REFRESH", "Other.Package" ]
         Assert.That(fsharpCore (), Is.EqualTo "8.0.100")
         Assert.That(File.GetLastWriteTimeUtc lock, Is.EqualTo stamp)

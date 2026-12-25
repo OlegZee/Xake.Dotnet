@@ -714,17 +714,18 @@ module Import =
         files, isSdkFile
 
     /// Writes the description of an evaluated project (`describe`; `targets`, the design-time
-    /// builds of `record`, may be empty) when its content changes; the import's result and
-    /// the description.
-    let private writeDescription (root: string) (projectFile: string) (descriptionFile: string) (packageRoot: string)
+    /// builds of `record`, may be empty) when its content changes, or, without `write`, only makes it;
+    /// the import's result and the description.
+    let private writeDescription (write: bool) (root: string) (projectFile: string) (descriptionFile: string) (packageRoot: string)
                                  (ev: Evaluated) (targets: (string * Dump) list) =
         recipe {
             let repoFiles, isSdkFile = repositoryFiles ev.Outer packageRoot ev.Imports
             let xmlFiles = repoFiles |> List.map (fun f -> relativeTo root f, XDocument.Load (f, LoadOptions.SetBaseUri))
-            let previous = if File.Exists descriptionFile then Some (Description.read descriptionFile) else None
+            let previous = if write && File.Exists descriptionFile then Some (Description.read descriptionFile) else None
             let description, dropped = describe (Path.GetDirectoryName descriptionFile) ev.Outer ev.Inner isSdkFile xmlFiles previous targets
-            let written = Description.write descriptionFile description
-            do! trace Info "%s '%s'" (if written then "wrote" else "unchanged:") (relativeTo root descriptionFile)
+            let written = write && Description.write descriptionFile description
+            if write then
+                do! trace Info "%s '%s'" (if written then "wrote" else "unchanged:") (relativeTo root descriptionFile)
             for d in dropped do do! trace Info "  not in the description (%s): %s" (Path.GetFileName projectFile) d
             let imported : Imported =
                 { Project = relativeTo root projectFile
@@ -756,7 +757,7 @@ module Import =
             Directory.CreateDirectory temp |> ignore
             let! ev = evaluate [] projectFile switches temp
             Directory.Delete (temp, true)
-            let! imported, _, _ = writeDescription root projectFile descriptionFile packageRoot ev []
+            let! imported, _, _ = writeDescription true root projectFile descriptionFile packageRoot ev []
             return imported
         }
 
@@ -2002,7 +2003,12 @@ module Import =
     /// A lock is written only when its text changes. Records no input: an explicit command, as
     /// `project`; a build finds a lock stale by the `Imports` it records (`Locks.compileAs`).
     /// </summary>
-    let record (options: RecordOptions) (projects: string list) : Recipe<ExecContext, Imported list> =
+    let rec record (options: RecordOptions) (projects: string list) : Recipe<ExecContext, Imported list> =
+        recordWith true options projects
+
+    /// `record`; without `writeDescriptions` the locks only. `DescriptionOf` then still names the folder of what
+    /// msbuild generates (`ProjectPlan.generatedKey`), so it has to differ between two locks of one project.
+    and internal recordWith (writeDescriptions: bool) (options: RecordOptions) (projects: string list) : Recipe<ExecContext, Imported list> =
         recipe {
             if List.isEmpty options.Configurations then failwith "RecordOptions.Configurations is empty: name at least one configuration"
             // the MSBuild `-getResultOutputFile` needs, before the restore of every project
@@ -2295,7 +2301,7 @@ module Import =
                 for pf, ev, runs in evaluated do
                     let descriptionFile = full (options.DescriptionOf pf)
                     let targets = [ for cfg, f, _, d in runs do if cfg = primary then yield f, d ]
-                    let! imported, description, inputs = writeDescription root pf descriptionFile packageRoot ev targets
+                    let! imported, description, inputs = writeDescription writeDescriptions root pf descriptionFile packageRoot ev targets
                     let pinFile, pin = Lock.sdkPinAt (Path.GetDirectoryName pf)
                     let ctx : RecordContext =
                         { Root = root; ProjectFile = slash pf; ProjectDir = slash (Path.GetDirectoryName pf)

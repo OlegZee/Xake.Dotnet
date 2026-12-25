@@ -8,6 +8,17 @@ for the hermetic part, in [docs/hermetic/history.md](hermetic/history.md).
 
 ## Unreleased
 
+### `Solution`: the projects and the layout, said once
+
+- **`Solution`** replaces `lockOf`, `outOf` and the rules repeated in every script that builds from locks: the projects
+  and three path patterns in a record, then `Solution.lock`, `check`, `build`, `deploy` and `rules`, each with the
+  solution and a configuration ([hermetic/lock.md](hermetic/lock.md#a-solution-solution)). Project files and
+  `xake.project.json` files are built by the same script. The functions it is made of stay.
+- **A lock from a description goes stale like one from a project file.** `Locks.generate` records the description and the
+  referenced locks (`Evaluation.Imports`), so `Locks.compile` fails when one changed and `Locks.check` finds it. A
+  generated lock changes once at the next `update-locks`; an older one names no inputs and builds as before.
+- `Locks.compileFrom { LockFile; Framework; Settings }`: `Locks.compile` with its arguments by name.
+
 ### Warnings you can see
 
 - Two warnings are now messages, `[MSG] warning: ...`, so the default console shows them: the lock depends on an SDK that
