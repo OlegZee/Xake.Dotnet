@@ -4,9 +4,14 @@
 4.0, when the .NET tasks shipped inside the `Xake` package (up to 3.15) and the hermetic part
 was the package `Xake.Hermetic.Dotnet` (up to 0.10.0), is in
 [Xake's release notes](https://github.com/OlegZee/Xake/blob/master/docs/release-notes.md) and,
-for the hermetic part, in [docs/hermetic/README.md](hermetic/README.md).
+for the hermetic part, in [docs/hermetic/history.md](hermetic/history.md).
 
 ## Unreleased
+
+### Warnings you can see
+
+- Two warnings are now messages, `[MSG] warning: ...`, so the default console shows them: the lock depends on an SDK that
+  `global.json` does not pin exactly, and the lock is stale (`LOCK_STALE=warn`). They went to the log file only.
 
 ### Source masks in the locks of `csc` and `fsc` blocks
 

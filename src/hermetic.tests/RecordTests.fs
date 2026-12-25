@@ -1102,7 +1102,8 @@ type ``Import record project chain``() =
         Assert.That(string e2, Does.Contain "/b/b.csproj' changed since the import")
         // a warning only, when asked for (not under CI)
         RecordKit.build { x.TestOptions with ScriptVars = [ "LOCK_STALE", "warn" ] } "build-stale-3" "Release"
-        Assert.That(File.ReadAllText "build-stale-3.log", Does.Contain "is stale")
+        // a message, so the default console shows it
+        Assert.That(File.ReadAllText "build-stale-3.log", Does.Match "\\[MSG\\].*warning: .*is stale")
         // imported again: the build is quiet
         RecordKit.import x.TestOptions "import-stale-2" RecordKit.recordDefault [ "a/a.csproj"; "b/b.csproj"; "c/c.csproj" ] |> ignore
         RecordKit.build x.TestOptions "build-stale-4" "Release"

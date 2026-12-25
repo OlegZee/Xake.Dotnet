@@ -679,7 +679,7 @@ would have built them (`bin/...`). A script maps them to the path its own rule p
 (`Lock.mapPaths`, which drops the hash of any rewritten item), `need`s those outputs, and then
 calls `Lock.compile`. A lock that `Locks.generate` writes needs no remap: it records the path the
 script's layout gives (`outOf`), without a hash (section 5). The maintainers' import script on the feature branch is the worked
-example (the guide, section 6, shows the pattern); section 8 has the caveat about keying the
+example ([project-import.md](hermetic/project-import.md#building-from-the-lock) shows the pattern); section 8 has the caveat about keying the
 remap on the empty hash.
 
 ### Packages

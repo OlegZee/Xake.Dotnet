@@ -51,6 +51,18 @@ network, no signing tool -- it measures, it does not sign or validate a signatur
 `Verify.layout` (the PE/CLR offsets `compare` labels with) is `internal`: `StrongName` and
 `Sign` use it, a script does not.
 
+## Reading the result
+
+| Verdict | Meaning |
+|---|---|
+| equal Authenticode hashes | the shipped file is your build plus a signature |
+| `identical except: CheckSum, CertificateTable` | the same, seen byte by byte |
+| `identical except: TimeDateStamp, CheckSum, StrongNameSignature` | a tool stamped wall-clock time; see [strongname.md](strongname.md) |
+| `content differs` | a different build; check the SDK, the checkout path and the lock |
+
+For byte identity with `dotnet build`, build the baseline in the same directory with the same intermediate path and
+`-t:Rebuild`: csc embeds absolute source paths.
+
 ## Reading the field labels
 
 - **`TimeDateStamp` + `CheckSum` (+ often `StrongNameSignature`)** -- the classic "re-stamped,

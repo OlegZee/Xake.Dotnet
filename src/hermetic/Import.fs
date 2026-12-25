@@ -2381,7 +2381,7 @@ module Import =
                         locks.Add lockPath
                     results.Add { imported with Locks = List.ofSeq locks }
                 for KeyValue ((sdk, pin, _), names) in pinWarnings do
-                    do! trace Warning "%s" (sdkPinWarning (List.ofSeq names) sdk pin)
+                    do! Lock.warnUser (sdkPinWarning (List.ofSeq names) sdk pin)
                 do! trace Info "imported %d project(s) for %s in %.1f s" projectFiles.Length (String.concat ", " options.Configurations)
                         (DateTime.UtcNow - started).TotalSeconds
                 return List.ofSeq results

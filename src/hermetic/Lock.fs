@@ -211,6 +211,10 @@ module Lock =
     let sdkUnpinnedWarning (name: string) (version: string) =
         sprintf "'%s': depends on the .NET SDK %s but global.json does not pin it exactly; the lock will only build where that SDK is installed" name version
 
+    /// A warning the user has to see to act on it: the lock is bound to this machine, or stale. The
+    /// default console shows messages, not warnings (NuGet's and msbuild's are many), so it is one.
+    let internal warnUser (text: string) = trace Message "warning: %s" text
+
     /// Where the entry came from: the msbuild evaluation. `run` never reads it; the import
     /// rule `needFiles` the `Imports`, and the SBOM reads `Sdk` and `Properties`. For a
     /// compilation composed from `csc {}` settings every field is empty.
@@ -1970,7 +1974,7 @@ module Lock =
                 let prerequisites, unpinned = prerequisitesFor roots pinFile pin versions
                 if warn then
                     for v in unpinned do
-                        do! trace Warning "%s" (sdkUnpinnedWarning entry.Name v)
+                        do! warnUser (sdkUnpinnedWarning entry.Name v)
                 return { entry with Prerequisites = prerequisites }
         }
 
