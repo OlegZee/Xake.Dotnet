@@ -21,10 +21,10 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Release state
 
-- `Xake.Dotnet` 5.2.0-preview.2 (2026-12-26): tag `v5.2.0-preview.2` on `dev` at `4da838d` (PR #40).
-- `Xake.Dotnet` 5.2.0-preview.1 (2026-12-26): tag `v5.2.0-preview.1` on `dev` at `3cbb409` (PR #29-#39), published by
-  `publish.yml`; `master` stays at 5.1.0. The published package was tried with the guide's `Solution` script. Open: a
-  consumer's script on it.
+- `Xake.Dotnet` 5.2.0 (2026-12-26, `feature/release-5.2.0`, `docs/features/release-5.2.0/`): `Solution`, source masks in the locks
+  of plain blocks, fixes of the import (PR #29-#41). Previews on `dev`: `v5.2.0-preview.1` (`3cbb409`), `-preview.2` (`4da838d`),
+  `-preview.3` (`d08248c`). A consumer's script was moved to `Solution` on them and compared with the old one, on macOS and
+  Windows: the compiler's output and the imported locks are the same bytes.
 - `Xake.Dotnet` 5.1.0 (2026-12-23, `feature/release-5.1.0`): the F# compiler from a package,
   `docs/features/fsc-toolset/` (PR #26). `Xake.FSharp.Compiler` is published on its own from
   https://github.com/OlegZee/xake-fsharp-compiler-pack. Published through
@@ -67,7 +67,7 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 - `build.fsx` bootstraps on `Xake 5.0.0`; `build.fsc.fsx` on `Xake 5.0.0` + `Xake.Dotnet
   5.1.0`.
   `testjobs.fsx` has no `#r` of its own (loaded by both). The samples pin `Xake 5.0.0`.
-- (Fixed after 5.1.0 by `Locks.keptVersions`: a version the description names wins over the locked one. The script
+- (Fixed in 5.2.0 by `Locks.keptVersions`: a version the description names wins over the locked one. The script
   needs it from a release: `build.fsc.fsx` runs on the published package.) `bump-base` still does not re-resolve Xake in the locks (checked again on the
   `Xake.Dotnet 5.0.0-preview.1` bootstrap, 2026-11-21, floor 5.0.0): it moves the floor and the
   description (keeping the BOM), then run `update-locks -d LOCK_REFRESH=Xake -d NUGET_FETCH=on`.
@@ -98,15 +98,9 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Feature folders
 
-- `docs/features/solution-layouts/`: `Solution` with flat outputs, settings from variables, `References`, after 5.2.0-preview.2;
-  open: a consumer's script on it.
-- `docs/features/import-prune-data/`: a project for the SDK's own .NET version imported, in 5.2.0-preview.2.
-- `docs/features/fsharp-core-import/`: `FSharp.Core` from the feed in an import, in 5.2.0-preview.1.
-- `docs/features/solution-api/`: `Solution`, after 5.1.0, not released; open: `build.fsc.fsx` on it after a release, a
-  consumer's script on a preview.
-- `docs/features/lock-masks/`: source masks in the locks of plain blocks, after 5.1.0, not released; open:
-  the "Later" items of its `tracker.md`.
-- `docs/features/mask-escapes/`: fixes after 5.1.0, not released; open: its `tracker.md` "Later" item.
+- Released in 5.2.0 (2026-12-26): `docs/features/solution-api/` (open: `build.fsc.fsx` on `Solution`), `solution-layouts/`,
+  `lock-masks/`, `mask-escapes/`, `fsharp-core-import/`, `import-prune-data/`, `release-5.2.0/`. What is open is in their
+  `tracker.md`, mostly the "Later" items.
 - `docs/features/fsc-toolset/`, `release-5.1.0/`, `trusted-publishing/`, `self-build-toolset/`: 5.1.0 and
   after it (2026-12-23). Open: the owner's questions in `fsc-toolset/brief.md`, the old API key on
   nuget.org (`trusted-publishing/`).
