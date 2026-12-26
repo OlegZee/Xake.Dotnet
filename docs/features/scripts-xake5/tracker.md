@@ -12,7 +12,7 @@ One line per item. Status as of 2026-12-23: released in 5.0.0; "Later" is open.
 
 ## Later (out of scope, proposals for the owner)
 
-- [ ] `bump-base` does not re-resolve Xake in the locks: its `LOCK_REFRESH` environment variable does not reach the lock rule (`Var.read` of the build variable); `update-locks -d LOCK_REFRESH=Xake` does
+- [x] (Fixed by 5.2.0, `../fsc-solution/`) `bump-base` does not re-resolve Xake in the locks: its `LOCK_REFRESH` environment variable does not reach the lock rule (`Var.read` of the build variable); `update-locks -d LOCK_REFRESH=Xake` does
 - [ ] `bump-base`'s `XakeFloor.newest` and its messages still speak of "4.x" (works for 5.x: it takes every major >= 4)
 
 ## Done

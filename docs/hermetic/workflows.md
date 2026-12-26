@@ -259,8 +259,8 @@ has no field for; the latter is also logged. **(untested as a script; the tests 
 
 The whole flow as one script is Xake's own `build.fsc.fsx` (readme "The declarative build"):
 `import` records each description in `xake.fingerprints` with `i.Inputs`, `update-locks` writes
-and records the locks, `build` compiles from the committed files and warns on a stale line,
-`check` fails instead. **(run)**
+the locks, `build` compiles from the committed files: it stops at a lock whose description changed and warns of a project
+file changed since the import, where `check` fails. **(run)**
 
 ## C. Teammate or fresh machine
 

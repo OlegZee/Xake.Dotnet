@@ -6,6 +6,6 @@
 
 ## After the merge
 
-- [ ] Owner: squash-merge into `dev`, tag `v5.2.0`, `master` by `--ff-only`
-- [ ] `build.fsc.fsx` on `Xake.Dotnet 5.2.0`, then on `Solution`
-- [ ] The consumer's script from the preview to 5.2.0
+- [x] PR #42 squash-merged into `dev` (`0844444`), tag `v5.2.0` on it, on nuget.org 2026-12-26; `master` followed; GitHub release
+- [x] `build.fsc.fsx` on `Xake.Dotnet 5.2.0` and `Solution` (`../fsc-solution/`)
+- [x] The consumer's script from the preview to 5.2.0

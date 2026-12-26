@@ -1,5 +1,7 @@
 # Session: release-5.2.0
 
+**Released: 5.2.0 (2026-12-26).** Nothing is open.
+
 Branch `feature/release-5.2.0` from `dev` at `d08248c`, the commit of `5.2.0-preview.3`. Documentation only: the code is the
 preview's.
 
@@ -8,4 +10,4 @@ preview's.
 
 ## Next step
 
-`tracker.md`, "After the merge".
+None.

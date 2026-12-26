@@ -56,7 +56,7 @@ The test projects reference `src/dotnet` (and `src/hermetic`); the engine reache
   ```
 
   It refuses a version nuget.org does not list, rewrites the floor, re-imports the descriptions
-  and refreshes the locks for `Xake` only; commit the project file, descriptions, locks and
+  and updates the locks, where only `Xake` moves; commit the project file, descriptions, locks and
   `xake.fingerprints` together.
 
 ## The fsc build (`build.fsc.fsx`)
@@ -64,14 +64,16 @@ The test projects reference `src/dotnet` (and `src/hermetic`); the engine reache
 The libraries compiled by fsc from committed files, no msbuild for them: the descriptions
 `src/*/xake.project.json` (written by `import` from the project files), the locks
 `locks/<name>/Release.json` (written by `update-locks`), `xake.fingerprints` (one line per
-description and lock). `build` compiles from them, `check` fails on a stale fingerprint.
+description: the project files it was imported from). The script is a `Solution`
+([hermetic/lock.md](hermetic/lock.md#a-solution-solution)): a lock names its description, and `build` stops when that changed.
+A project file changed since `import` is a warning in `build` and an error in `check`.
 
 - After a project-file change (a source file added, a package or the range moved): `import`
   **and** `update-locks`, then commit descriptions, locks and fingerprints, or CI's `build-fsc`
   fails.
 - The compiler is a package, `Xake.FSharp.Compiler` at the version `FSC_TOOLSET` has in the script;
   the locks name it with its hash. Another compiler: change the variable, `update-locks`, commit
-  the locks and fingerprints. The versions are published by
+  the locks. The versions are published by
   https://github.com/OlegZee/xake-fsharp-compiler-pack.
 - The script bootstraps on published packages (its first lines), separate from what it builds.
 

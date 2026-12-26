@@ -64,15 +64,11 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 - The scripts run on Xake 5 (2026-11-21): the root's `.xake` and `.xake.fsc` are database 0.7. A
   checkout switched back to a branch on Xake 4 recreates them (Xake 4 cannot read 0.7; a full
   rebuild, no failure).
-- `build.fsx` bootstraps on `Xake 5.0.0`; `build.fsc.fsx` on `Xake 5.0.0` + `Xake.Dotnet
-  5.1.0`.
-  `testjobs.fsx` has no `#r` of its own (loaded by both). The samples pin `Xake 5.0.0`.
-- (Fixed in 5.2.0 by `Locks.keptVersions`: a version the description names wins over the locked one. The script
-  needs it from a release: `build.fsc.fsx` runs on the published package.) `bump-base` still does not re-resolve Xake in the locks (checked again on the
-  `Xake.Dotnet 5.0.0-preview.1` bootstrap, 2026-11-21, floor 5.0.0): it moves the floor and the
-  description (keeping the BOM), then run `update-locks -d LOCK_REFRESH=Xake -d NUGET_FETCH=on`.
-  The `LOCK_REFRESH` environment variable it sets does not reach the lock rule, which reads the
-  build variable (`Var.read`); not fixed here (out of scope of the release).
+- `build.fsx` bootstraps on `Xake 5.0.0`; `build.fsc.fsx` on `Xake 5.0.0` + `Xake.Dotnet 5.2.0`, whose `Solution` it is
+  (`docs/features/fsc-solution/`). `testjobs.fsx` has no `#r` of its own (loaded by both). The samples pin `Xake 5.0.0`.
+- `bump-base` needs no `LOCK_REFRESH` any more: a version the description names reaches the lock (`Locks.keptVersions`, 5.2.0).
+- The self-build stamps no assembly version (0.0.0.0; `-d VERSION` changes nothing): the descriptions have none. The
+  package is built by `build.fsx`, which does.
 - `src/hermetic` cannot be a project reference of `src/dotnet` (it references `src/dotnet`): the
   `IncludeHermeticOutput` target of `src/dotnet/Xake.Dotnet.fsproj` builds it with an explicit
   `MSBuild` call while packing and adds its dll and xml to `lib/<tfm>/`.
@@ -98,7 +94,8 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Feature folders
 
-- Released in 5.2.0 (2026-12-26): `docs/features/solution-api/` (open: `build.fsc.fsx` on `Solution`), `solution-layouts/`,
+- `docs/features/fsc-solution/`: `build.fsc.fsx` on 5.2.0 and `Solution`, after the release.
+- Released in 5.2.0 (2026-12-26): `docs/features/solution-api/`, `solution-layouts/`,
   `lock-masks/`, `mask-escapes/`, `fsharp-core-import/`, `import-prune-data/`, `release-5.2.0/`. What is open is in their
   `tracker.md`, mostly the "Later" items.
 - `docs/features/fsc-toolset/`, `release-5.1.0/`, `trusted-publishing/`, `self-build-toolset/`: 5.1.0 and
