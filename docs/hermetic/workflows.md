@@ -6,7 +6,7 @@ fail when the lock is missing or stale, and a release build turns the result int
 packages. Each scenario says what happens, what to write in `build.fsx`, what to commit, what
 the machine needs, and what the failure messages look like.
 
-Versions: the snippets reference `Xake.Dotnet 5.1.0`, which carries `Xake.Hermetic.Dotnet` and
+Versions: the snippets reference `Xake.Dotnet 5.2.0`, which carries `Xake.Hermetic.Dotnet` and
 brings `Xake`. The **(run)** marks below were made on the earlier separate packages
 `Xake 3.4.0.21` and `Xake.Hermetic.Dotnet 0.1.0.22`.
 
@@ -61,7 +61,7 @@ One recipe holds the settings, so the build, the update and the check use the sa
 **(run)**:
 
 ```fsharp
-#r "nuget: Xake.Dotnet, 5.1.0"   // brings Xake
+#r "nuget: Xake.Dotnet, 5.2.0"   // brings Xake
 open Xake
 open Xake.Dotnet
 open Xake.Hermetic.Dotnet

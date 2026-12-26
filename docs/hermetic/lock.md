@@ -18,7 +18,7 @@ project description (`Xake.Dotnet.Description`) and `csc { project }` / `fsc { p
 both:
 
 ```fsharp
-#r "nuget: Xake.Dotnet, 5.1.0"   // brings Xake
+#r "nuget: Xake.Dotnet, 5.2.0"   // brings Xake
 
 open Xake
 open Xake.Dotnet
@@ -1843,9 +1843,9 @@ Recorded by the engine, so that a change reruns the target:
 
 | Dependency | Since |
 |---|---|
-| the lock file; also for the build that has just recorded it | the latter after 5.1 |
+| the lock file; also for the build that has just recorded it | the latter since 5.2 |
 | every file the command line names: sources, references, resources, key file, compiler | |
-| the masks of `src` and `resources` (`getFiles`), with or without a lock | after 5.1 |
+| the masks of `src` and `resources` (`getFiles`), with or without a lock | since 5.2 |
 | the script variables read: `CSC_TOOLSET`, `NUGET_PACKAGES`, `HERMETIC`, ... | |
 
 Not recorded: the masks of `ref` (a new file under one shows when the target reruns; then it is a
@@ -2143,7 +2143,7 @@ What `Locks.generate lockOf outOf config descriptionPath` does for the descripti
 `descriptionPath` (its `name` from the file) and `config`:
 
 - **Its inputs** in `Evaluation.Imports`: the description and the locks of the referenced projects, hashed, so a build
-  finds the lock stale (after 5.1.0).
+  finds the lock stale (since 5.2.0).
 - **One lock** at `lockOf name config`, `Configuration` set to the configuration, one entry per
   framework of the description, in the description's order.
 - **The compilation** is `fsc`/`csc { targetfwk; out; ref; project; config; packages; resolve }`

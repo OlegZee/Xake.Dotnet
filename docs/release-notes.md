@@ -6,7 +6,10 @@ was the package `Xake.Hermetic.Dotnet` (up to 0.10.0), is in
 [Xake's release notes](https://github.com/OlegZee/Xake/blob/master/docs/release-notes.md) and,
 for the hermetic part, in [docs/hermetic/history.md](hermetic/history.md).
 
-## Unreleased
+## 5.2.0 (2026-12-26)
+
+A build from locks is described once, in a `Solution`, and its locks hold on a clean machine in more cases. The engine range is
+unchanged, `Xake [5.0.0, 6.0)`.
 
 ### Before you update
 

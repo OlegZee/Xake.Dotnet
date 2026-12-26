@@ -9,10 +9,10 @@
 - [x] PR #36 squash-merged into `dev` (`a773a48`)
 - [x] The guide: sections 2 and 3 are one script
 - [ ] After a release: `build.fsc.fsx` on `Solution` (it runs on the published package)
-- [ ] A consumer's script on a preview
+- [x] A consumer's script on a preview (`../solution-layouts/`)
 
 ## Later
 
 - [ ] One restore for many descriptions in `Solution.lock` (`Locks.restoreAll`)
-- [ ] WPF, versions and extra roots tried with a solution; Windows
+- [x] WPF, versions and extra roots tried with a solution; Windows (a consumer's script, 5.2.0-preview.3)
 - [ ] Mark `needAll`, `runFolder`, the `...With` twins and `compileAs` obsolete after a release with `Solution`

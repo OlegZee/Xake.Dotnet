@@ -23,7 +23,7 @@ recorded. All three can live in one script.
 Everything here is in the package `Xake.Dotnet`; the scripts start with:
 
 ```fsharp
-#r "nuget: Xake.Dotnet, 5.1.0"   // brings Xake
+#r "nuget: Xake.Dotnet, 5.2.0"   // brings Xake
 
 open Xake
 open Xake.Dotnet
@@ -31,7 +31,7 @@ open Xake.Hermetic.Dotnet        // adds `lock` to csc and fsc, and the modules 
 ```
 
 You need the .NET SDK, 8.0 or newer. Run a script with `dotnet fsi build.fsx -- -- <target>`. The scripts
-here were run as printed (macOS); section 1 on `Xake.Dotnet` 5.1.0 too, sections 2 and 3 need a newer one.
+here were run as printed (macOS).
 
 ## 1. A library from sources
 
@@ -99,7 +99,7 @@ source changes, or on CI, where everything is built. To check at any time, resol
 
 ## 2. A solution
 
-New after 5.1.0. For 5.1.0 and older, see
+Since 5.2.0. For an older version, see
 [the guide before `Solution`](https://github.com/OlegZee/Xake.Dotnet/blob/466b0a1/docs/hermetic-guide.md#2-a-solution-of-project-files).
 
 ```fsharp
