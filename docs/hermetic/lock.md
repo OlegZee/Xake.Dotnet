@@ -1978,28 +1978,93 @@ do xakeScript {
 ```
 
 A path is a Xake pattern: the text a rule matches is the text the path is made of. The values above are
-the defaults. `Projects` takes project files and descriptions (`xake.project.json`), mixed as you like; `Settings` is
-[`Locks.Settings`](#building-from-xake-generated-locks): extra roots, versions, compiler options.
+the defaults. `Projects` takes project files and descriptions (`xake.project.json`), mixed as you like.
+
+| Field | Says | Default |
+|---|---|---|
+| `Settings` | a recipe that gives [`Locks.Settings`](#building-from-xake-generated-locks): extra roots, versions, compiler options | nothing set |
+| `References` | solutions whose projects this one references | none |
+| `RunMode` | how run folders are filled: `RunFolder.Clone` (copies where the disk cannot clone), `Link`, `Copy` | `Clone` |
 
 | Call | Does |
 |---|---|
 | `Solution.lock` | writes the locks: a project file through [`Import.record`](#recorded-locks-importrecord), a description through [`Locks.generate`](#xake-generated-locks), the referenced ones first. Not for CI |
-| `Solution.check` | fails when a lock is missing or stale; builds nothing |
-| `Solution.build` | needs every assembly, with its satellites |
+| `Solution.check` | fails when a lock is missing or stale, when two projects build one file, or when a lock was written for other `Outputs`; builds nothing |
+| `Solution.build` | needs every assembly, with the satellites its lock knows |
 | `Solution.deploy` | needs a [run folder](#run-folders) for every application and test project |
 | `Solution.rules` | the rules behind them: `.dll`, `.exe`, `.xml`, satellites, run folders |
-| `Solution.compile`, `Solution.runFolder` | the recipes of two of them, for a script that writes a rule itself: `solution.Outputs + "/*.dll" ..> Solution.compile solution` |
+| `Solution.compile`, `doc`, `satellite`, `runFolder` | the recipes of these rules, for a script that writes one itself |
+| `Solution.project` | in a rule over `Outputs` or `Runs`: the project the target belongs to, `{ Name; Configuration; Framework; LockFile }` |
 
 - **The build reads the locks and the list of projects**, nothing else. The import writes no `xake.project.json`.
 - **Stale** means the same for both kinds of project: a lock names the files it was made from with their hashes
   (`Evaluation.Imports`), and a build, or `check`, fails when one changed. For a description these are the description
   and the locks of the projects it references; `xake.fingerprints` is not needed for that.
-- **A wrong path fails when the script starts**: `Solution.Outputs = "out/(configuration:*)/(framework:*)": the group
+- **A wrong path fails when the script starts**: `Solution.Runs = "run/(configuration:*)/(framework:*)": the group
   (project:*) is missing; without it two builds would write the same file`.
+- **Another `Outputs` needs new locks**: a lock names the outputs of the projects it references. `check` and `build` stop
+  with `the lock '...' names '...', but Solution.Outputs puts it in '...'; update the locks`.
 - **Variants** (brands, editions) are a function that returns a solution with its own `Locks` and `Outputs`;
   `rules (brands |> List.collect (solutionOf >> Solution.rules))`.
-- **One output folder for all projects** cannot be said this way: the path does not tell the project. Such a script writes
-  its rule with `Locks.compileFrom { LockFile = ...; Framework = ...; Settings = ... }` and the functions below.
+- **`Solution.lock` takes no msbuild properties and no version token.** A script that needs them, or records WPF projects
+  after building the others, calls `Import.record` with the same paths and uses `Solution` for the rest.
+
+**One output folder for all projects**: leave `(project:*)` out of `Outputs`. The project of a file is then found in the locks, by
+configuration, framework and file name.
+
+```fsharp
+Outputs = "out/(configuration:*)/(framework:*)"       // out/Release/net8.0/App.dll, .../Core.dll
+```
+
+Two projects that build the same file fail: `'A' and 'B' both build 'out/Release/net8.0/Common.dll'; add (project:*) to
+Solution.Outputs, or rename one`. A target depends on its own lock only: a change of another lock does not rebuild it.
+
+**Settings from script variables.** The recipe runs inside each target, so it reads variables, and a target built with
+another value is built again:
+
+```fsharp
+let settings = recipe {
+    let! sibling = vars.SiblingRoot                    // -d SIBLING_ROOT=../sibling
+    return { Locks.Settings.Default with Roots = [ "$(Sibling)", sibling ] } }
+
+let solution = { Solution.Default with Projects = ...; Settings = settings }
+```
+
+**Two solutions, one over the other.** A project without a lock in the solution is looked up in its `References`: for run
+folders, for the versions in `deps.json`, and when locks are written. The script lists the rules of both:
+
+```fsharp
+let tools = {
+    solution with
+        Projects   = !! "tools/*/*.csproj"
+        Locks      = "tools/locks/(project:*)/(configuration:*).json"
+        Outputs    = "out/(configuration:*)/tools/(framework:*)/(project:*)"
+        Runs       = "run/(configuration:*)/tools/(framework:*)/(project:*)"
+        References = [ solution ] }
+
+rules (List.collect Solution.rules [ solution; tools ])
+```
+
+Write the locks of `solution` first. A referenced lock is read with the settings of the solution that references it, so give both the same roots.
+
+**One rule of your own.** Write the rules out instead of `Solution.rules` and change the one. Here the translations are
+kept outside the projects:
+
+```fsharp
+rules [
+    solution.Outputs + "/*.dll" ..> Solution.compile solution
+    solution.Outputs + "/*.exe" ..> Solution.compile solution
+    solution.Outputs + "/*.xml" ..> Solution.doc solution
+    solution.Runs + "/" + RunFolder.Manifest ..> Solution.runFolder solution
+    solution.Outputs + "/(culture:*)/*.resources.dll" ..> recipe {
+        let! p = Solution.project solution
+        let folder = "translations/" + p.Name
+        let texts = resourceset { prefix p.Name; basedir folder; includes "*.resx"; dynamic false }
+        do! Solution.satellite solution { SatelliteInputs.Default with Resources = [ texts ] } }
+]
+```
+
+`Solution.build` asks for the satellites the locks know; cultures that exist only outside the projects are the script's to `need`.
 
 ## Xake-generated locks
 

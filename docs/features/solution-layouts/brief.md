@@ -1,6 +1,6 @@
 # Brief: `Solution` for flat outputs, script variables and several solutions
 
-Status: proposed, 2026-12-26. Nothing is implemented. Continues `../solution-api/brief.md`.
+Status: decided and implemented, 2026-12-26. Continues `../solution-api/brief.md`.
 
 ## Problem
 
@@ -108,7 +108,7 @@ Flat outputs: two projects, a satellite, docs, an `.exe`; a clash; a file nobody
 root from a variable. Two solutions with a reference: build, run folder, `deps.json`. A rule written out with
 `Solution.project`. `check` after a changed `Outputs`. Then `5.2.0-preview.3` and the consumer's script, compared by hashes.
 
-## Decisions for the owner
+## Decisions (owner, 2026-12-26: both as proposed)
 
-1. `Settings` as a recipe (proposed), or roots with variables only.
-2. The import options left for later (proposed), or in 5.2.0.
+1. `Settings` as a recipe, not roots with variables only.
+2. The import options are left for later.
