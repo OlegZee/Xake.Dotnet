@@ -51,7 +51,7 @@ type ``Solution of locked projects``() =
 
     [<TestCase("locks/(project:*).json", "", "Solution.Locks = \"locks/(project:*).json\": the group (configuration:*) is missing; without it two builds would write the same file")>]
     [<TestCase("locks/(project:*)/(configuration:*)/(framework:*).json", "", "a lock holds every framework of its project, so (framework:*) cannot be in its path")>]
-    [<TestCase("", "out/(configuration:*)/(framework:*)", "Solution.Outputs = \"out/(configuration:*)/(framework:*)\": the group (project:*) is missing")>]
+    [<TestCase("", "out/(configuration:*)/(project:*)", "Solution.Outputs = \"out/(configuration:*)/(project:*)\": the group (framework:*) is missing")>]
     [<TestCase("", "out/(cfg:*)/(framework:*)/(project:*)", "unknown group (cfg:..); a solution knows (project:*), (configuration:*) and (framework:*)")>]
     member _.``a wrong path fails when the script starts``(locks: string, outputs: string, message: string) =
         let s =
@@ -232,6 +232,180 @@ type ``Solution of locked projects``() =
             Assert.That(has (sprintf "out/%s/Release/netstandard2.0/Core/Core.dll" b))
             Assert.That(File.ReadAllText (root </> "locks" </> b </> "Core-Release.json"),
                         Does.Contain (sprintf "$(ProjectRoot)/obj/xake/locks/%s/Core-Release/netstandard2.0/Release/Core.AssemblyInfo.cs" b))
+
+    /// One folder for all outputs: the locks tell which project builds a file. A lock changed later rebuilds its
+    /// own project only.
+    [<Test; Category("Integration")>]
+    member x.``flat outputs: build, docs, satellites, deploy``() =
+        write "src/Core/Core.csproj" (csproj "<TargetFramework>netstandard2.0</TargetFramework><AssemblyName>Acme.Core</AssemblyName><GenerateDocumentationFile>true</GenerateDocumentationFile><NoWarn>CS1591</NoWarn>" "")
+        write "src/Core/Core.cs" "namespace Core { public static class G { public static string Hi => \"hi\"; } }\n"
+        for culture, text in [ "", "hello"; ".de", "hallo" ] do
+            write (sprintf "src/Core/Strings%s.resx" culture) (sprintf "<root><resheader name=\"resmimetype\"><value>text/microsoft-resx</value></resheader><resheader name=\"version\"><value>2.0</value></resheader><data name=\"k\"><value>%s</value></data></root>" text)
+        write "src/App/App.csproj" (csproj "<TargetFramework>net472</TargetFramework><OutputType>Exe</OutputType>" "<ProjectReference Include=\"../Core/Core.csproj\" />")
+        write "src/App/App.cs" "public static class P { public static int Main() => Core.G.Hi.Length; }\n"
+        write "src/Other/Other.csproj" (csproj "<TargetFramework>netstandard2.0</TargetFramework>" "")
+        write "src/Other/Other.cs" "public class O { }\n"
+        let s = { ofProjects with Outputs = "out/(configuration:*)/(framework:*)"; RunMode = RunFolder.Link }
+        x.Run "lock" [ s ] (Solution.lock s "Release")
+        x.Run "check" [ s ] (Solution.check s "Release")
+        x.Run "build" [ s ] (Solution.build s "Release")
+        for f in [ "netstandard2.0/Acme.Core.dll"; "netstandard2.0/Acme.Core.xml"; "netstandard2.0/de/Acme.Core.resources.dll"; "netstandard2.0/Other.dll"; "net472/App.exe" ] do
+            Assert.That(has ("out/Release/" + f), f)
+        x.Run "deploy" [ s ] (Solution.deploy s "Release")
+        for f in [ "App.exe"; "Acme.Core.dll" ] do Assert.That(has ("run/Release/net472/App/" + f), f)
+        x.Run "doc" [ s ] (need [ "out/Release/netstandard2.0/Acme.Core.xml" ])
+        Assert.That(x.Fails "nobody" s (need [ "out/Release/netstandard2.0/Nobody.dll" ]), Does.Contain "no project of the solution builds 'out/Release/netstandard2.0/Nobody.dll'")
+        // a file built here that lies elsewhere now, and the layout as functions
+        x.Run "asks" [ s ] (recipe {
+            for file in [ "Acme.Core.dll"; "obfuscated/Acme.Core.dll"; "Acme.Core.xml"; "de/Acme.Core.resources.dll" ] do
+                let! p = Solution.projectOf s { Configuration = "Release"; Framework = "netstandard2.0"; File = file }
+                Assert.That((p.Name, p.Configuration, p.Framework, p.LockFile), Is.EqualTo ("Core", "Release", "netstandard2.0", "locks/Core/Release.json"), file)
+            let! paths = Solution.paths s
+            Assert.That(paths.LockOf "Core" "Release", Is.EqualTo "locks/Core/Release.json")
+            Assert.That(paths.OutOf "Release" "net472" "App", Is.EqualTo "out/Release/net472")
+            Assert.That(paths.RunOf "Release" "net472" "App", Is.EqualTo "run/Release/net472/App") })
+        Assert.That(x.Fails "asks-nobody" s (recipe {
+                        let! _ = Solution.projectOf s { Configuration = "Release"; Framework = "net472"; File = "Acme.Core.dll" }
+                        return () }), Does.Contain "no project of the solution builds 'Acme.Core.dll' for net472 in Release")
+        // another lock is not an input of a target
+        let stamp name = File.GetLastWriteTimeUtc (root </> "out/Release/netstandard2.0" </> name)
+        let core, other = stamp "Acme.Core.dll", stamp "Other.dll"
+        edit "src/Other/Other.csproj" "</TargetFramework>" "</TargetFramework><DefineConstants>MORE</DefineConstants>"
+        x.Run "lock-other" [ s ] (Solution.lock s "Release")
+        x.Run "build-other" [ s ] (Solution.build s "Release")
+        Assert.That(stamp "Acme.Core.dll", Is.EqualTo core)
+        Assert.That(stamp "Other.dll", Is.Not.EqualTo other)
+
+    [<Test; Category("Integration")>]
+    member x.``flat outputs: two projects with one file, and locks of another layout``() =
+        write "src/A/xake.project.json" (description "A" "csharp" "*.cs" [] "")
+        write "src/A/A.cs" "public class A { }\n"
+        write "src/B/xake.project.json" (description "B" "csharp" "*.cs" [ "A" ] "")
+        write "src/B/B.cs" "public class B : A { }\n"
+        let flat = { ofDescriptions with Outputs = "out/(configuration:*)/(framework:*)" }
+        x.Run "lock" [ flat ] (Solution.lock flat "Release")
+        x.Run "build" [ flat ] (Solution.build flat "Release")
+        Assert.That(has "out/Release/netstandard2.0/B.dll")
+        // the locks name `out/Release/netstandard2.0/A.dll`
+        for label, body in [ "check", Solution.check ofDescriptions "Release"; "build-other", Solution.build ofDescriptions "Release" ] do
+            let message = x.Fails label ofDescriptions body
+            Assert.That(message, Does.Contain "the lock 'locks/B/Release.json' names 'out/Release/netstandard2.0/A.dll', but Solution.Outputs puts it in 'out/Release/netstandard2.0/A'; update the locks")
+        x.Run "lock-again" [ ofDescriptions ] (Solution.lock ofDescriptions "Release")
+        x.Run "check-again" [ ofDescriptions ] (Solution.check ofDescriptions "Release")
+        // one file of two projects
+        write "src/B/xake.project.json" ((description "B" "csharp" "*.cs" [] "").Replace ("\"kind\"", "\"assemblyName\": \"A\", \"kind\""))
+        write "src/B/B.cs" "public class B { }\n"
+        x.Run "lock-one-file" [ flat ] (Solution.lock flat "Release")
+        File.Delete (root </> "out/Release/netstandard2.0/A.dll")
+        for label, body in [ "check-one-file", Solution.check flat "Release"; "rule-one-file", need [ "out/Release/netstandard2.0/A.dll" ] ] do
+            Assert.That(x.Fails label flat body, Does.Contain "'A' and 'B' both build 'out/Release/netstandard2.0/A.dll'; add (project:*) to Solution.Outputs, or rename one")
+
+    /// The settings are read in the targets: a root of the script comes from a build variable.
+    [<Test; Category("Integration")>]
+    member x.``settings from a script variable``() =
+        let sibling = root + "-sibling"
+        if Directory.Exists sibling then Directory.Delete (sibling, true)
+        Directory.CreateDirectory sibling |> ignore
+        File.WriteAllText (sibling </> "Shared.cs", "public class Shared { }\n")
+        write "src/Lib/Lib.csproj" (csproj "<TargetFramework>netstandard2.0</TargetFramework>" (sprintf "<Compile Include=\"%s/Shared.cs\" />" (sibling.Replace ('\\', '/'))))
+        let settings = recipe {
+            let! dir = Var.read<string> "SIBLING"
+            return { Locks.Settings.Default with Roots = [ "$(Sibling)", Option.get dir ] } }
+        let s = { ofProjects with Settings = settings }
+        let run label dir body =
+            xake {x.TestOptions with ProjectRoot = root; DbFileName = root </> ".xake"; FileLog = root </> (label + ".log"); ThrowOnError = true; ScriptVars = [ "CI", "off"; "SIBLING", dir ]; FileLogLevel = Loud} {
+                want [ label ]
+                rules ((label => body) :: Solution.rules s) }
+        run "lock" sibling (Solution.lock s "Release")
+        Assert.That(File.ReadAllText (root </> "locks/Lib/Release.json"), Does.Contain "$(Sibling)/Shared.cs")
+        run "build" sibling (Solution.build s "Release")
+        let built = File.ReadAllBytes (root </> "out/Release/netstandard2.0/Lib/Lib.dll")
+        // the root moved: the target depends on the variable
+        let moved = sibling + "2"
+        if Directory.Exists moved then Directory.Delete (moved, true)
+        Directory.CreateDirectory moved |> ignore
+        File.WriteAllText (moved </> "Shared.cs", "public class Shared { }\n")
+        Directory.Delete (sibling, true)
+        run "build-moved" moved (Solution.build s "Release")
+        Assert.That(built, Is.Not.Empty)
+        Assert.That(has "out/Release/netstandard2.0/Lib/Lib.dll")
+
+    /// A solution over another one: its projects reference the other's, whose locks and outputs are the other's.
+    [<Test; Category("Integration")>]
+    member x.``a solution that references another``([<Values(false, true)>] flat: bool) =
+        write "main/Core/Core.csproj" (csproj "<TargetFramework>netstandard2.0</TargetFramework>" "")
+        write "main/Core/Core.cs" "namespace Core { public static class G { public static string Hi => \"hi\"; } }\n"
+        write "tools/Tool/Tool.csproj" (csproj "<TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType>" "<ProjectReference Include=\"../../main/Core/Core.csproj\" />")
+        write "tools/Tool/Tool.cs" "public static class P { public static int Main() => Core.G.Hi.Length; }\n"
+        write "tools/Lib/xake.project.json" (description "Lib" "csharp" "*.cs" [ "Core" ] "")
+        write "tools/Lib/Lib.cs" "public class L { public string Hi => Core.G.Hi; }\n"
+        let last = if flat then "" else "/(project:*)"
+        let main = { Solution.Default with Projects = !! "main/*/*.csproj"; Locks = "main/locks/(project:*)/(configuration:*).json"; Outputs = "out/(configuration:*)/(framework:*)" + last }
+        let tools =
+            { main with
+                Projects = !! "tools/*/*.csproj" + !! "tools/*/xake.project.json"
+                Locks = "tools/locks/(project:*)/(configuration:*).json"
+                Outputs = "out/(configuration:*)/tools/(framework:*)" + last
+                Runs = "run/(configuration:*)/tools/(framework:*)/(project:*)"
+                References = [ main ] }
+        x.Run "lock" [ main; tools ] (recipe {
+            do! Solution.lock main "Release"
+            do! Solution.lock tools "Release" })
+        Assert.That(File.Exists (root </> "tools/locks/Core/Release.json"), Is.False)
+        x.Run "check" [ main; tools ] (Solution.check tools "Release")
+        x.Run "deploy" [ main; tools ] (Solution.deploy tools "Release")
+        for f in [ "Tool.dll"; "Core.dll"; "Tool.deps.json" ] do Assert.That(has ("run/Release/tools/net8.0/Tool/" + f), f)
+        x.Run "build" [ main; tools ] (Solution.build tools "Release")
+        let dir name = if flat then "" else name + "/"
+        Assert.That(has (sprintf "out/Release/netstandard2.0/%sCore.dll" (dir "Core")))
+        Assert.That(has (sprintf "out/Release/tools/netstandard2.0/%sLib.dll" (dir "Lib")))
+        // the script's own import and packaging: the paths of both solutions
+        x.Run "asks" [ main; tools ] (recipe {
+            let! p = Solution.projectOf tools { Configuration = "Release"; Framework = "netstandard2.0"; File = "Core.dll" }
+            Assert.That((p.Name, p.LockFile), Is.EqualTo ("Core", "main/locks/Core/Release.json"))
+            let! paths = Solution.paths tools
+            Assert.That(paths.LockOf "Core" "Release", Is.EqualTo "main/locks/Core/Release.json")
+            Assert.That(paths.LockOf "Tool" "Release", Is.EqualTo "tools/locks/Tool/Release.json")
+            Assert.That(paths.LockOf "Tool" "Debug", Is.EqualTo "tools/locks/Tool/Debug.json", "no lock yet")
+            Assert.That(paths.OutOf "Release" "netstandard2.0" "Core", Is.EqualTo ("out/Release/netstandard2.0" + (if flat then "" else "/Core")))
+            let before = File.ReadAllText (root </> "tools/locks/Tool/Release.json")
+            let! _ = Import.recordWith false { Import.RecordOptions.Default with
+                                                LockOf = paths.LockOf; OutOf = paths.OutOf
+                                                DescriptionOf = fun _ -> "tools/locks/Tool/Release/xake.project.json" } [ "tools/Tool/Tool.csproj" ]
+            Assert.That(File.ReadAllText (root </> "tools/locks/Tool/Release.json"), Is.EqualTo before, "the import by hand writes what Solution.lock does") })
+        // without the reference the project is nobody's
+        let alone = { tools with References = [] }
+        File.Delete (root </> "run/Release/tools/net8.0/Tool/.xake-run.txt")
+        File.Delete (root </> ".xake")
+        let message = (Assert.Catch(fun () -> x.Run "alone" [ main; alone ] (Solution.deploy alone "Release"))).ToString ()
+        Assert.That(message, Does.Contain "the referenced project 'Core' has no lock ('tools/locks/Core/Release.json')")
+
+    /// One rule written by the script: a satellite of texts kept outside the project.
+    [<Test; Category("Integration")>]
+    member x.``a satellite rule with texts of the script``([<Values(false, true)>] flat: bool) =
+        let resx text = sprintf "<root><resheader name=\"resmimetype\"><value>text/microsoft-resx</value></resheader><resheader name=\"version\"><value>2.0</value></resheader><data name=\"k\"><value>%s</value></data></root>" text
+        write "src/Core/Core.csproj" (csproj "<TargetFramework>netstandard2.0</TargetFramework>" "")
+        write "src/Core/Core.cs" "public class C { }\n"
+        write "src/Core/Strings.resx" (resx "hello")
+        write "texts/Core/Strings.fr.resx" (resx "bonjour")
+        let s = { ofProjects with Outputs = "out/(configuration:*)/(framework:*)" + (if flat then "" else "/(project:*)") }
+        x.Run "lock" [ s ] (Solution.lock s "Release")
+        let mutable asked = []
+        let satellite = "out/Release/netstandard2.0" + (if flat then "" else "/Core") + "/fr/Core.resources.dll"
+        xake {x.TestOptions with ProjectRoot = root; DbFileName = root </> ".xake"; FileLog = root </> "texts.log"; ThrowOnError = true; ScriptVars = [ "CI", "off" ]; FileLogLevel = Loud} {
+            want [ satellite ]
+            rules [
+                s.Outputs + "/*.dll" ..> Solution.compile s
+                s.Outputs + "/(culture:*)/*.resources.dll" ..> recipe {
+                    let! p = Solution.project s
+                    asked <- (p.Name, p.Configuration, p.Framework, p.LockFile) :: asked
+                    let folder = root </> "texts" </> p.Name
+                    let texts = resourceset { prefix p.Name; basedir folder; includes "*.resx"; dynamic false }
+                    do! Solution.satellite s { SatelliteInputs.Default with Resources = [ texts ] } }
+            ]
+        }
+        Assert.That(asked, Is.EqualTo [ "Core", "Release", "netstandard2.0", "locks/Core/Release.json" ])
+        Assert.That(has satellite)
 
     [<Test>]
     member x.``two projects of one name, and a circle of references``() =

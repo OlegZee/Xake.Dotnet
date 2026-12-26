@@ -31,6 +31,16 @@ Scripts compile and committed locks build as they are, with these exceptions:
 - **A lock from a description goes stale like one from a project file.** `Locks.generate` records the description and the
   referenced locks (`Evaluation.Imports`), so `Locks.compile` fails when one changed and `Locks.check` finds it. A
   generated lock changes once at the next `update-locks`; an older one names no inputs and builds as before.
+- **One output folder for all projects**: `(project:*)` may be left out of `Outputs`; the locks tell which project builds a
+  file. Two projects with one file fail, naming both.
+- **`Settings` is a recipe**, so roots, versions and compiler options may come from script variables. A script written for
+  `5.2.0-preview.1` or `-preview.2` changes `Settings = x` to `Settings = recipe { return x }`.
+- **`References`**: a solution whose projects reference those of another one.
+- `Solution.project` tells a rule which project its target belongs to; with `compile`, `doc`, `satellite` and `runFolder` a
+  script can replace one rule and keep the others. `RunMode` says how run folders are filled.
+- `Solution.projectOf` tells which project built a file, by its name, for a step after the compile (obfuscation, signing);
+  `Solution.paths` gives the layout as functions (`LockOf`, `OutOf`, `RunOf`) for an `Import.record` or packaging of the script's own.
+- `check` and `build` stop when a lock was written for other `Outputs`, and say so.
 - `Locks.compileFrom { LockFile; Framework; Settings }`: `Locks.compile` with its arguments by name.
 
 ### Warnings you can see

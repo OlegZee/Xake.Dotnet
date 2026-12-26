@@ -21,6 +21,7 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Release state
 
+- `Xake.Dotnet` 5.2.0-preview.2 (2026-12-26): tag `v5.2.0-preview.2` on `dev` at `4da838d` (PR #40).
 - `Xake.Dotnet` 5.2.0-preview.1 (2026-12-26): tag `v5.2.0-preview.1` on `dev` at `3cbb409` (PR #29-#39), published by
   `publish.yml`; `master` stays at 5.1.0. The published package was tried with the guide's `Solution` script. Open: a
   consumer's script on it.
@@ -97,7 +98,9 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Feature folders
 
-- `docs/features/import-prune-data/`: a project for the SDK's own .NET version imported, after 5.2.0-preview.1.
+- `docs/features/solution-layouts/`: `Solution` with flat outputs, settings from variables, `References`, after 5.2.0-preview.2;
+  open: a consumer's script on it.
+- `docs/features/import-prune-data/`: a project for the SDK's own .NET version imported, in 5.2.0-preview.2.
 - `docs/features/fsharp-core-import/`: `FSharp.Core` from the feed in an import, in 5.2.0-preview.1.
 - `docs/features/solution-api/`: `Solution`, after 5.1.0, not released; open: `build.fsc.fsx` on it after a release, a
   consumer's script on a preview.

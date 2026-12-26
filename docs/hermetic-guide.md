@@ -130,6 +130,8 @@ do xakeScript {
 | `Outputs` | the folder of an assembly, with its docs and satellites |
 | `Runs` | the folder to start an application or a test project from |
 
+All assemblies in one folder? Leave `(project:*)` out of `Outputs`.
+
 ```bash
 dotnet fsi build.fsx -- -- update-locks   # asks msbuild, writes the locks
 dotnet fsi build.fsx -- -- build          # compiles from the locks, no msbuild

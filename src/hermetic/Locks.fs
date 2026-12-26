@@ -916,8 +916,7 @@ module Locks =
         Settings: Settings
     }
 
-    /// `compile` with its arguments by name, for a layout a `Solution` cannot say (one output folder for
-    /// all projects, so that a path does not tell the project):
+    /// `compile` with its arguments by name, for a rule of a layout a `Solution` cannot say:
     /// <code>
     /// do! Locks.compileFrom { LockFile = "locks/App/Release.json"; Framework = "net8.0"; Settings = Locks.Settings.Default }
     /// </code>
