@@ -69,6 +69,25 @@ module Solution =
         LockFile: string
     }
 
+    /// A built file, wherever it lies now (`Solution.projectOf`).
+    type OutputFile = {
+        Configuration: string
+        Framework: string
+        /// The name of the file: `App.dll`, `App.xml`, `App.resources.dll`; a folder before it is not looked at.
+        File: string
+    }
+
+    /// The layout as functions (`Solution.paths`), relative to the project root. Their arguments are in the order
+    /// `Import.RecordOptions` and the functions of `Locks` take.
+    type Paths = {
+        /// The lock of a project: `LockOf name configuration`.
+        LockOf: string -> string -> string
+        /// The folder a project is built into: `OutOf configuration framework name`.
+        OutOf: string -> string -> string -> string
+        /// The folder a project runs from: `RunOf configuration framework name`.
+        RunOf: string -> string -> string -> string
+    }
+
     let private groups = [ "project"; "configuration"; "framework" ]
 
     /// Fails when a path of the solution lacks a group it needs or has one it cannot have.
@@ -98,6 +117,11 @@ module Solution =
     let private same (a: string) (b: string) = System.String.Equals (a, b, System.StringComparison.OrdinalIgnoreCase)
     let private full (root: string) (file: string) = Path.GetFullPath(Path.Combine (root, file)).Replace('\\', '/').TrimEnd '/'
 
+    /// A path as the messages show it: relative to the project root when it is below it.
+    let private shown (root: string) (file: string) =
+        let root, file = full root "." + "/", full root file
+        if file.StartsWith (root, System.StringComparison.OrdinalIgnoreCase) then file.Substring root.Length else file
+
     /// The solution a project belongs to: this one when `own` says so or it has the lock, else the first of
     /// `References` that has it.
     let rec private owner (root: string) (own: string -> bool) (s: Solution) (project: string) (configuration: string) : Solution option =
@@ -111,6 +135,12 @@ module Solution =
         outputOf (owner root own s project configuration |> Option.defaultValue s) configuration framework project
 
     let private isDescription (file: string) = Path.GetFileName file = Description.FileName
+
+    /// The names of the projects, read without depending on the list or the files.
+    let private namesIn (root: string) (s: Solution) : string list =
+        let (Filelist found) = s.Projects |> toFileList root
+        [ for f in found |> List.map File.getSysFileName ->
+            if isDescription f then (Description.read f).Name else Path.GetFileNameWithoutExtension f ]
 
     /// The projects' files with their names: a project file's own name, a description's `name`.
     let private projects (s: Solution) : Recipe<ExecContext, (string * string) list> =
@@ -150,10 +180,8 @@ module Solution =
             match indexes.TryGetValue key with
             | true, known when not refresh -> known
             | _ ->
-                let (Filelist found) = s.Projects |> toFileList root
                 let outputs =
-                    [ for f in found |> List.map File.getSysFileName do
-                        let name = if isDescription f then (Description.read f).Name else Path.GetFileNameWithoutExtension f
+                    [ for name in namesIn root s do
                         let lockFile = lockOf s name configuration
                         if File.Exists (full root lockFile) then yield! outputsOf name lockFile (Lock.read roots (full root lockFile)) ]
                 indexes.[key] <- outputs
@@ -172,6 +200,23 @@ module Solution =
         | [] -> ofFramework |> List.filter (fun o -> same o.Assembly (Path.GetFileNameWithoutExtension file))
         | exact -> exact
 
+    /// The projects of the solution that build `file`.
+    let private builders (s: Solution) (configuration: string) (framework: string) (file: string) : Recipe<ExecContext, Output list> =
+        recipe {
+            let! ctx = getCtx ()
+            let! options = getCtxOptions ()
+            let! settings = s.Settings
+            let! roots = Roots.currentWith settings.Roots
+            let find refresh = index refresh ctx options.ProjectRoot roots s configuration |> belongs framework file
+            // the locks may have changed since they were read (an import earlier in this run)
+            let current (o: Output) =
+                let lockFile = full options.ProjectRoot o.Lock
+                File.Exists lockFile && outputsOf o.Project o.Lock (Lock.read roots lockFile) |> List.contains o
+            match find false with
+            | [ one ] when current one -> return [ one ]
+            | _ -> return find true
+        }
+
     /// The project the target of the calling rule belongs to: the rule's pattern is made of `Outputs` or `Runs`.
     /// For a script that writes a rule itself:
     /// <code>
@@ -187,25 +232,68 @@ module Solution =
             | Some name ->
                 return { Name = name; Configuration = configuration; Framework = framework; LockFile = lockOf s name configuration }
             | None ->
-                let! ctx = getCtx ()
                 let! options = getCtxOptions ()
                 let! target = getTargetFile ()
-                let! settings = s.Settings
-                let! roots = Roots.currentWith settings.Roots
-                let file = Path.GetFileName (File.getSysFileName target)
-                let find refresh = index refresh ctx options.ProjectRoot roots s configuration |> belongs framework file
-                // the locks may have changed since they were read (an import earlier in this run)
-                let current (o: Output) =
-                    let lockFile = full options.ProjectRoot o.Lock
-                    File.Exists lockFile && outputsOf o.Project o.Lock (Lock.read roots lockFile) |> List.contains o
-                let found =
-                    match find false with
-                    | [ one ] when current one -> [ one ]
-                    | _ -> find true
+                let file = shown options.ProjectRoot (File.getSysFileName target)
+                let! found = builders s configuration framework (Path.GetFileName file)
                 match found with
                 | [ o ] -> return { Name = o.Project; Configuration = configuration; Framework = framework; LockFile = o.Lock }
-                | [] -> return failwithf "no project of the solution builds '%s'" target.Name
-                | several -> return failwith (clash target.Name (several |> List.map (fun o -> o.Project)))
+                | [] -> return failwithf "no project of the solution builds '%s'" file
+                | several -> return failwith (clash file (several |> List.map (fun o -> o.Project)))
+        }
+
+    /// <summary>
+    /// The project that builds a file, by the file's name: for a step after the compile (obfuscation, signing,
+    /// packaging), where the file lies in a folder of the script's. Looked for in the solution, then in its
+    /// `References`. The calling target depends on the lock of the project found.
+    /// <code>
+    /// let! p = Solution.projectOf solution { Configuration = "Release"; Framework = "net472"; File = "Acme.Chart.dll" }
+    /// </code>
+    /// </summary>
+    let projectOf (s: Solution) (file: OutputFile) : Recipe<ExecContext, Project> =
+        let name = Path.GetFileName file.File
+        let rec find (solutions: Solution list) : Recipe<ExecContext, Output list> =
+            recipe {
+                match solutions with
+                | [] -> return []
+                | first :: others ->
+                    let! found = builders first file.Configuration file.Framework name
+                    let! found = if List.isEmpty found then find (first.References @ others) else recipe { return found }
+                    return found
+            }
+        recipe {
+            let! options = getCtxOptions ()
+            let! found = find [ s ]
+            match found with
+            | [ o ] ->
+                do! needFiles (Filelist [ File.make (full options.ProjectRoot o.Lock) ])
+                return { Name = o.Project; Configuration = file.Configuration; Framework = file.Framework; LockFile = o.Lock }
+            | [] -> return failwithf "no project of the solution builds '%s' for %s in %s" name file.Framework file.Configuration
+            | several ->
+                return failwithf "%s all build '%s' for %s in %s: its name does not tell the project"
+                    (several |> List.map (fun o -> sprintf "'%s'" o.Project) |> String.concat ", ") name file.Framework file.Configuration
+        }
+
+    /// <summary>
+    /// The layout as functions, for what works beside the solution: an import of the script's own, packaging. A project
+    /// of `References` is found there.
+    /// <code>
+    /// let! paths = Solution.paths solution
+    /// let! _ = Import.record { Import.RecordOptions.Default with LockOf = paths.LockOf; OutOf = paths.OutOf } projects
+    /// </code>
+    /// </summary>
+    let paths (s: Solution) : Recipe<ExecContext, Paths> =
+        recipe {
+            validate s
+            let! options = getCtxOptions ()
+            let root = options.ProjectRoot
+            let names = namesIn root s
+            let own (name: string) = names |> List.exists (same name)
+            return
+                { LockOf = lockIn root own s
+                  OutOf = outputIn root own s
+                  RunOf = fun configuration framework project ->
+                    runOf (owner root own s project configuration |> Option.defaultValue s) configuration framework project }
         }
 
     /// The settings of a compile: a project's lock is found in the solution and its `References`.
@@ -222,7 +310,7 @@ module Solution =
         let at (project: string) (configuration: string) (framework: string) =
             owner root (fun _ -> false) s project configuration |> Option.map (fun o -> full root (outputOf o configuration framework project))
         let message (path: string) (folder: string) =
-            sprintf "the lock '%s' names '%s', but Solution.Outputs puts it in '%s'; update the locks" lockFile path folder
+            sprintf "the lock '%s' names '%s', but Solution.Outputs puts it in '%s'; update the locks" lockFile (shown root path) (shown root folder)
         match e.Recorded with
         | Some r ->
             [ for p in r.Projects do

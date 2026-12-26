@@ -254,7 +254,19 @@ type ``Solution of locked projects``() =
         x.Run "deploy" [ s ] (Solution.deploy s "Release")
         for f in [ "App.exe"; "Acme.Core.dll" ] do Assert.That(has ("run/Release/net472/App/" + f), f)
         x.Run "doc" [ s ] (need [ "out/Release/netstandard2.0/Acme.Core.xml" ])
-        Assert.That(x.Fails "nobody" s (need [ "out/Release/netstandard2.0/Nobody.dll" ]), Does.Match "no project of the solution builds '.*/netstandard2.0/Nobody.dll'")
+        Assert.That(x.Fails "nobody" s (need [ "out/Release/netstandard2.0/Nobody.dll" ]), Does.Contain "no project of the solution builds 'out/Release/netstandard2.0/Nobody.dll'")
+        // a file built here that lies elsewhere now, and the layout as functions
+        x.Run "asks" [ s ] (recipe {
+            for file in [ "Acme.Core.dll"; "obfuscated/Acme.Core.dll"; "Acme.Core.xml"; "de/Acme.Core.resources.dll" ] do
+                let! p = Solution.projectOf s { Configuration = "Release"; Framework = "netstandard2.0"; File = file }
+                Assert.That((p.Name, p.Configuration, p.Framework, p.LockFile), Is.EqualTo ("Core", "Release", "netstandard2.0", "locks/Core/Release.json"), file)
+            let! paths = Solution.paths s
+            Assert.That(paths.LockOf "Core" "Release", Is.EqualTo "locks/Core/Release.json")
+            Assert.That(paths.OutOf "Release" "net472" "App", Is.EqualTo "out/Release/net472")
+            Assert.That(paths.RunOf "Release" "net472" "App", Is.EqualTo "run/Release/net472/App") })
+        Assert.That(x.Fails "asks-nobody" s (recipe {
+                        let! _ = Solution.projectOf s { Configuration = "Release"; Framework = "net472"; File = "Acme.Core.dll" }
+                        return () }), Does.Contain "no project of the solution builds 'Acme.Core.dll' for net472 in Release")
         // another lock is not an input of a target
         let stamp name = File.GetLastWriteTimeUtc (root </> "out/Release/netstandard2.0" </> name)
         let core, other = stamp "Acme.Core.dll", stamp "Other.dll"
@@ -277,7 +289,7 @@ type ``Solution of locked projects``() =
         // the locks name `out/Release/netstandard2.0/A.dll`
         for label, body in [ "check", Solution.check ofDescriptions "Release"; "build-other", Solution.build ofDescriptions "Release" ] do
             let message = x.Fails label ofDescriptions body
-            Assert.That(message, Does.Match "the lock 'locks/B/Release.json' names '.*/out/Release/netstandard2.0/A.dll', but Solution.Outputs puts it in '.*/out/Release/netstandard2.0/A'; update the locks")
+            Assert.That(message, Does.Contain "the lock 'locks/B/Release.json' names 'out/Release/netstandard2.0/A.dll', but Solution.Outputs puts it in 'out/Release/netstandard2.0/A'; update the locks")
         x.Run "lock-again" [ ofDescriptions ] (Solution.lock ofDescriptions "Release")
         x.Run "check-again" [ ofDescriptions ] (Solution.check ofDescriptions "Release")
         // one file of two projects
@@ -286,7 +298,7 @@ type ``Solution of locked projects``() =
         x.Run "lock-one-file" [ flat ] (Solution.lock flat "Release")
         File.Delete (root </> "out/Release/netstandard2.0/A.dll")
         for label, body in [ "check-one-file", Solution.check flat "Release"; "rule-one-file", need [ "out/Release/netstandard2.0/A.dll" ] ] do
-            Assert.That(x.Fails label flat body, Does.Match "'A' and 'B' both build '.*out/Release/netstandard2.0/A.dll'; add \\(project:\\*\\) to Solution.Outputs, or rename one")
+            Assert.That(x.Fails label flat body, Does.Contain "'A' and 'B' both build 'out/Release/netstandard2.0/A.dll'; add (project:*) to Solution.Outputs, or rename one")
 
     /// The settings are read in the targets: a root of the script comes from a build variable.
     [<Test; Category("Integration")>]
@@ -347,6 +359,20 @@ type ``Solution of locked projects``() =
         let dir name = if flat then "" else name + "/"
         Assert.That(has (sprintf "out/Release/netstandard2.0/%sCore.dll" (dir "Core")))
         Assert.That(has (sprintf "out/Release/tools/netstandard2.0/%sLib.dll" (dir "Lib")))
+        // the script's own import and packaging: the paths of both solutions
+        x.Run "asks" [ main; tools ] (recipe {
+            let! p = Solution.projectOf tools { Configuration = "Release"; Framework = "netstandard2.0"; File = "Core.dll" }
+            Assert.That((p.Name, p.LockFile), Is.EqualTo ("Core", "main/locks/Core/Release.json"))
+            let! paths = Solution.paths tools
+            Assert.That(paths.LockOf "Core" "Release", Is.EqualTo "main/locks/Core/Release.json")
+            Assert.That(paths.LockOf "Tool" "Release", Is.EqualTo "tools/locks/Tool/Release.json")
+            Assert.That(paths.LockOf "Tool" "Debug", Is.EqualTo "tools/locks/Tool/Debug.json", "no lock yet")
+            Assert.That(paths.OutOf "Release" "netstandard2.0" "Core", Is.EqualTo ("out/Release/netstandard2.0" + (if flat then "" else "/Core")))
+            let before = File.ReadAllText (root </> "tools/locks/Tool/Release.json")
+            let! _ = Import.recordWith false { Import.RecordOptions.Default with
+                                                LockOf = paths.LockOf; OutOf = paths.OutOf
+                                                DescriptionOf = fun _ -> "tools/locks/Tool/Release/xake.project.json" } [ "tools/Tool/Tool.csproj" ]
+            Assert.That(File.ReadAllText (root </> "tools/locks/Tool/Release.json"), Is.EqualTo before, "the import by hand writes what Solution.lock does") })
         // without the reference the project is nobody's
         let alone = { tools with References = [] }
         File.Delete (root </> "run/Release/tools/net8.0/Tool/.xake-run.txt")
