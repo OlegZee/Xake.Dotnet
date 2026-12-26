@@ -14,7 +14,7 @@
 
         ],
         "Imports": [
-
+          { "Path": "$(ProjectRoot)/src/dotnet/xake.project.json", "Sha256": "ccb68354775a72ebb171c53cf52e09908e8f7db1918e6c6284b118e256991994" }
         ],
         "Sdk": "",
         "SdkPin": "",
@@ -137,7 +137,7 @@
 
         ],
         "Imports": [
-
+          { "Path": "$(ProjectRoot)/src/dotnet/xake.project.json", "Sha256": "ccb68354775a72ebb171c53cf52e09908e8f7db1918e6c6284b118e256991994" }
         ],
         "Sdk": "",
         "SdkPin": "",

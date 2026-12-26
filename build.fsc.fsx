@@ -1,9 +1,10 @@
 // Declarative self-build (docs/hermetic/lock.md): what a project is lives in src/<dir>/xake.project.json,
 // how it compiles in locks/<name>/Release.json; both committed, written only by `import` and `update-locks`.
-// `build` compiles from them with fsc, no msbuild; `check` fails where `build` only warns (xake.fingerprints).
+// `build` compiles from them with fsc, no msbuild, and stops at a lock whose description changed; `check` also fails
+// where `build` only warns: a project file changed since `import` (xake.fingerprints).
 // Bootstrap: the published packages (the exact published version, bumped only after a release lands on nuget.org).
 #r "nuget: Xake, 5.0.0"
-#r "nuget: Xake.Dotnet, 5.1.0"   // both assemblies: Xake.Dotnet and Xake.Hermetic.Dotnet
+#r "nuget: Xake.Dotnet, 5.2.0"   // both assemblies: Xake.Dotnet and Xake.Hermetic.Dotnet
 #load "testjobs.fsx"   // the test jobs, shared with build.fsx
 
 open Xake
@@ -19,21 +20,15 @@ let vars = {|
     XakeFloor  = Var.string(cliArg = "XAKE_FLOOR", description = "bump-base: the Xake version to build against (default: the newest on nuget.org)")
 |}
 
-// The engine is the published `Xake` package (a package reference in the descriptions), not a
-// project here. The paths come from the patterns; the functions the Locks API takes are made of them.
-type ProjG = { dir: string; name: string }
-let Fsproj = Target<ProjG> "src/(dir:*)/(name:*).fsproj"
-let Desc = Target<string> "src/(dir:*)/xake.project.json"   // beside the project file
-type LockG = { name: string; cfg: string }
-let Lock = Command<LockG> "lock::(name:*)::(cfg:*)"
-let LockFile = Target<LockG> "locks/(name:*)/(cfg:*).json"
-type DllG = { cfg: string; fwk: string; name: string }
-let Dll = Target<DllG> "out/(cfg:*)/(fwk:*)/(name:*).dll"
-let projects = [ { dir = "dotnet"; name = "Xake.Dotnet" }; { dir = "hermetic"; name = "Xake.Hermetic.Dotnet" } ]
-let lockOf name cfg = LockFile.Format { name = name; cfg = cfg }
-let outOf cfg fwk name = System.IO.Path.GetDirectoryName (Dll.Format { cfg = cfg; fwk = fwk; name = name })
-let versions = [ ("**", vars.Version) ]   // one package, one version
-let fingerprints = "xake.fingerprints"
+// The engine is the published `Xake` package (a package reference in the descriptions), not a project here.
+let solution = {
+    Solution.Default with
+        Projects = !! "src/*/xake.project.json"                  // beside the project files
+        Locks    = "locks/(project:*)/(configuration:*).json"
+        Outputs  = "out/(configuration:*)/(framework:*)"         // one folder: Xake.Dotnet.dll, Xake.Hermetic.Dotnet.dll
+        Settings = recipe { return { Locks.Settings.Default with Versions = [ "**", vars.Version ] } } }   // one package, one version
+let projectFiles = [ "src/dotnet/Xake.Dotnet.fsproj"; "src/hermetic/Xake.Hermetic.Dotnet.fsproj" ]
+let fingerprints = "xake.fingerprints"                           // which msbuild files a description was imported from
 
 /// bump-base's view of the engine version: the versions nuget.org lists and the floor of the
 /// `XakeVersion` range in src/dotnet/Xake.Dotnet.fsproj (the one place it is written).
@@ -86,26 +81,17 @@ do xake { ExecOptions.Default with DbFileName = ".xake.fsc" } {
 
         // (a) project file -> description, under msbuild; records the msbuild files it read
         command "import" {
-            let! imported = Import.descriptions (Fsproj.For projects) Description.beside []
+            let! imported = Import.descriptions projectFiles Description.beside []
             for i in imported do do! Fingerprints.record fingerprints i.Description i.Inputs
         }
-        // (b) description -> lock, referenced projects first; `-d LOCK_REFRESH=FSharp.Core` (or `*`) re-resolves.
-        // Lock rules run one at a time (`for`): each records its line into the one fingerprint file.
-        Lock.Rule <| fun m -> recipe {
-            let desc = Desc.Format (projects |> List.find (fun p -> p.name = m.name)).dir
-            let! d = Description.load desc
-            for r in d.ProjectRefs do do! need [ Lock.Format { m with name = r } ]
-            do! Locks.generate lockOf outOf m.cfg desc
-            do! Fingerprints.record fingerprints (LockFile.Format m) (desc :: LockFile.For [ for r in d.ProjectRefs -> { m with name = r } ])
-        }
-        command "update-locks" { for p in projects do do! need [ Lock.Format { name = p.name; cfg = "Release" } ] }
+        // (b) description -> lock; a version a description leaves open stays, `-d LOCK_REFRESH=FSharp.Core` (or `*`) moves it
+        command "update-locks" { do! Solution.lock solution "Release" }
 
         // Moves the Xake floor (release-process E1): -d XAKE_FLOOR=<v> (default: the newest Xake on
         // nuget.org; previews count while no 4.x release exists) becomes the floor of
-        // `XakeVersion` in src/dotnet's project file, the descriptions are re-imported, and Xake
-        // is re-resolved in the locks only. Refuses a version nuget.org does not list (a floor
-        // that does not exist warns NU1603 on every restore). Commit the project file,
-        // descriptions, locks and xake.fingerprints.
+        // `XakeVersion` in src/dotnet's project file, and the descriptions and the locks follow.
+        // Refuses a version nuget.org does not list (a floor that does not exist warns NU1603 on
+        // every restore). Commit the project file, descriptions, locks and xake.fingerprints.
         command "bump-base" {
             let! requested = vars.XakeFloor
             let published = XakeFloor.published ()
@@ -119,19 +105,19 @@ do xake { ExecOptions.Default with DbFileName = ".xake.fsc" } {
             if previous <> floor then
                 do! sh "dotnet nuget locals http-cache --clear" { failonerror }
             do! need [ "import" ]
-            // the lock keeps the Xake it holds unless LOCK_REFRESH names it; the lock rule reads
-            // the script variable, else the environment, and this run asks for nothing else
-            System.Environment.SetEnvironmentVariable ("LOCK_REFRESH", "Xake")
             do! need [ "update-locks" ]
         }
-        "check" => Fingerprints.check fingerprints
+        command "check" {
+            do! Fingerprints.check fingerprints
+            do! Solution.check solution "Release"
+        }
 
         // (c) every described project's Release outputs, from the committed files only (fresh clone, CI)
         command "build" {
             do! Fingerprints.warn fingerprints
-            do! Locks.needAll (Desc.Glob Desc.Any) "Release" lockOf outOf
+            do! Solution.build solution "Release"
         }
-        Dll.Rule <| fun m -> Locks.compileAs (lockOf m.name m.cfg) m.fwk versions
         // pack (nupkg from out/Release, no second msbuild run) comes with Package.nupkg (fsc-rework PR 8)
     ]
+    rules (Solution.rules solution)
 }

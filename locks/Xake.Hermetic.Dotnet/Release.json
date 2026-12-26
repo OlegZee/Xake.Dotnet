@@ -14,7 +14,8 @@
           "Xake.Dotnet"
         ],
         "Imports": [
-
+          { "Path": "$(ProjectRoot)/src/hermetic/xake.project.json", "Sha256": "e95f640c36e41dc40d115ea3875559d9bd70812b2318da8d16bebfdc4ffbadb1" },
+          { "Path": "$(ProjectRoot)/locks/Xake.Dotnet/Release.json", "Sha256": "b9c79c6e7b403357da494b3590560ea8fb953c3c523e81fc85d6860febd90096" }
         ],
         "Sdk": "",
         "SdkPin": "",
@@ -136,7 +137,8 @@
           "Xake.Dotnet"
         ],
         "Imports": [
-
+          { "Path": "$(ProjectRoot)/src/hermetic/xake.project.json", "Sha256": "e95f640c36e41dc40d115ea3875559d9bd70812b2318da8d16bebfdc4ffbadb1" },
+          { "Path": "$(ProjectRoot)/locks/Xake.Dotnet/Release.json", "Sha256": "b9c79c6e7b403357da494b3590560ea8fb953c3c523e81fc85d6860febd90096" }
         ],
         "Sdk": "",
         "SdkPin": "",
