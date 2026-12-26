@@ -1994,7 +1994,9 @@ the defaults. `Projects` takes project files and descriptions (`xake.project.jso
 | `Solution.deploy` | needs a [run folder](#run-folders) for every application and test project |
 | `Solution.rules` | the rules behind them: `.dll`, `.exe`, `.xml`, satellites, run folders |
 | `Solution.compile`, `doc`, `satellite`, `runFolder` | the recipes of these rules, for a script that writes one itself |
-| `Solution.project` | in a rule over `Outputs` or `Runs`: the project the target belongs to, `{ Name; Configuration; Framework; LockFile }` |
+| `Solution.project` | in a rule over `Outputs` or `Runs`: the project the target belongs to, `{ Name; Configuration; Framework; LockFile }`. `Name` is what `(project:*)` stands for: the project file's name without its extension, or a description's `name` |
+| `Solution.projectOf` | the same for a file named by the script, wherever it lies |
+| `Solution.paths` | the layout as functions, `{ LockOf; OutOf; RunOf }`, for an import or packaging of the script's own |
 
 - **The build reads the locks and the list of projects**, nothing else. The import writes no `xake.project.json`.
 - **Stale** means the same for both kinds of project: a lock names the files it was made from with their hashes
@@ -2007,7 +2009,7 @@ the defaults. `Projects` takes project files and descriptions (`xake.project.jso
 - **Variants** (brands, editions) are a function that returns a solution with its own `Locks` and `Outputs`;
   `rules (brands |> List.collect (solutionOf >> Solution.rules))`.
 - **`Solution.lock` takes no msbuild properties and no version token.** A script that needs them, or records WPF projects
-  after building the others, calls `Import.record` with the same paths and uses `Solution` for the rest.
+  after building the others, calls `Import.record` with `Solution.paths` and uses `Solution` for the rest.
 
 **One output folder for all projects**: leave `(project:*)` out of `Outputs`. The project of a file is then found in the locks, by
 configuration, framework and file name.
@@ -2065,6 +2067,29 @@ rules [
 ```
 
 `Solution.build` asks for the satellites the locks know; cultures that exist only outside the projects are the script's to `need`.
+
+**Steps beside the solution.** A step after the compile puts a file into a folder of its own. Which project built it is
+asked by name, in the solution and then in its `References`; the target then depends on that project's lock:
+
+```fsharp
+"out/obfuscated/(framework:*)/(file:*).dll" ..> recipe {
+    let! m = matched
+    let! p = Solution.projectOf solution { Configuration = "Release"; Framework = m["framework"]; File = m["file"] + ".dll" }
+    ...                                                // p.Name = "Chart", p.LockFile = "locks/Chart/Release.json"
+}
+```
+
+An import of the script's own, or packaging, takes the paths from the solution, so the layout is still said once:
+
+```fsharp
+let! paths = Solution.paths solution
+let! _ = Import.record { Import.RecordOptions.Default with
+                            Properties = [ "Brand", "Acme" ]; LockOf = paths.LockOf; OutOf = paths.OutOf } projects
+let app = paths.OutOf "Release" "net8.0" "App" + "/App.dll"
+```
+
+A project of `References` is found by its lock. Give the projects of the two solutions different names: before the first
+import of one, a name the other has a lock for means the other's.
 
 ## Xake-generated locks
 

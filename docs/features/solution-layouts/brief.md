@@ -82,7 +82,16 @@ main.Outputs + "/(culture:*)/*.resources.dll" ..> recipe {
 `Solution.project` answers for any target under `Outputs` or `Runs`, in both layouts. `Solution.doc` and `Solution.satellite` join `compile`
 and `runFolder`, so every rule of `Solution.rules` can be written out by a script that changes one.
 
-### 5. Small ones
+### 5. The same for what works beside the solution
+
+Added after the consumer's script was tried on the four points above (owner, 2026-12-26).
+
+- `Solution.projectOf solution { Configuration; Framework; File }`: the project that builds a file, for a step that puts it into a
+  folder of its own (obfuscation, signing). By name, in the solution, then in its `References`.
+- `Solution.paths solution`: a recipe that gives `{ LockOf; OutOf; RunOf }`, for `Import.record` and packaging. One recipe, not three
+  functions: the lookup in `References` needs the project root. The argument orders are those `Import.RecordOptions` has.
+
+### 6. Small ones
 
 - `RunMode: RunFolder.Mode`, default `Clone` as now. Without copy-on-write (NTFS, ext4) `Clone` copies every file.
 - `check` compares the output paths a lock recorded with `Outputs`: `the lock 'locks/App/Release.json' names out/net8.0/Lib/Lib.dll, Solution.Outputs
