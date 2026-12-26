@@ -158,6 +158,26 @@ type ``Solution of locked projects``() =
             Assert.That((Nuget.readCache (root </> ".packages") "FSharp.Core" version).Source, Does.StartWith "https://")
         Assert.That(has "flib.json")
 
+    /// A project for the .NET version of the SDK itself: the SDK reads which packages that .NET includes from its
+    /// installed targeting pack, which the import hides (`PacksFrom = NuGet`). They are left out as in `dotnet build`.
+    [<Test; Category("Integration")>]
+    member x.``an application for the SDK's own .NET version``([<Values(10, 11)>] sdk: int) =
+        x.PinSdk sdk
+        let framework = sprintf "net%d.0" sdk
+        // depends on System.Text.Json, a part of .NET
+        write "src/App/App.csproj" (csproj (sprintf "<TargetFramework>%s</TargetFramework><OutputType>Exe</OutputType>" framework) "<PackageReference Include=\"Microsoft.Extensions.DependencyModel\" Version=\"8.0.0\" />")
+        write "src/App/App.cs" "public static class P { public static int Main() => Microsoft.Extensions.DependencyModel.DependencyContext.Default == null ? 1 : 0; }\n"
+        x.Run "lock" [ ofProjects ] (Solution.lock ofProjects "Release")
+        let packages = (Lock.read (Roots.builtin root) (root </> "locks/App/Release.json")).Entries.Head.Packages |> List.map (fun p -> p.Id.ToLowerInvariant ())
+        Assert.That(packages, Does.Contain "microsoft.extensions.dependencymodel")
+        Assert.That(packages, Does.Contain "microsoft.netcore.app.ref", "the pack is still NuGet's")
+        Assert.That(packages, Does.Not.Contain "system.text.json")
+        x.CleanCopy ()
+        x.Run "deploy" [ ofProjects ] (Solution.deploy ofProjects "Release")
+        Assert.That(has (sprintf "run/Release/%s/App/App.dll" framework))
+        Assert.That(has (sprintf "run/Release/%s/App/Microsoft.Extensions.DependencyModel.dll" framework))
+        Assert.That(has (sprintf "run/Release/%s/App/System.Text.Json.dll" framework), Is.False)
+
     /// Descriptions in place of project files: the same calls, and the same check.
     [<Test; Category("Integration")>]
     member x.``descriptions: referenced projects first, stale like project files``() =
