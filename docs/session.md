@@ -21,6 +21,9 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Release state
 
+- `Xake.Dotnet` 5.2.0-preview.1 (2026-12-26): tag `v5.2.0-preview.1` on `dev` at `3cbb409` (PR #29-#39), published by
+  `publish.yml`; `master` stays at 5.1.0. The published package was tried with the guide's `Solution` script. Open: a
+  consumer's script on it.
 - `Xake.Dotnet` 5.1.0 (2026-12-23, `feature/release-5.1.0`): the F# compiler from a package,
   `docs/features/fsc-toolset/` (PR #26). `Xake.FSharp.Compiler` is published on its own from
   https://github.com/OlegZee/xake-fsharp-compiler-pack. Published through
@@ -94,7 +97,8 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Feature folders
 
-- `docs/features/fsharp-core-import/`: `FSharp.Core` from the feed in an import, after 5.1.0, not released.
+- `docs/features/import-prune-data/`: a project for the SDK's own .NET version imported, after 5.2.0-preview.1.
+- `docs/features/fsharp-core-import/`: `FSharp.Core` from the feed in an import, in 5.2.0-preview.1.
 - `docs/features/solution-api/`: `Solution`, after 5.1.0, not released; open: `build.fsc.fsx` on it after a release, a
   consumer's script on a preview.
 - `docs/features/lock-masks/`: source masks in the locks of plain blocks, after 5.1.0, not released; open:

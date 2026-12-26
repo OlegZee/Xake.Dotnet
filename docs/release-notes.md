@@ -54,6 +54,10 @@ Scripts compile and committed locks build as they are, with these exceptions:
 
 ### Fixes
 
+- **A project for the SDK's own .NET version is imported**: `net10.0` under SDK 10, `net11.0` under SDK 11. `Import.record`
+  and `Solution.lock` failed with `error NETSDK1226: Prune Package data not found` (5.1.0 and `5.2.0-preview.1` too),
+  since the import hides the installed packs, where the SDK looks for that data. `AllowMissingPrunePackageData` in
+  `Properties` is no longer needed; drop it, as with it the lock holds packages that .NET includes.
 - **An F# project that names no version of `FSharp.Core` builds on a clean machine.** Its lock held the sha512 of the
   .NET SDK's own copy of the package (`FSharp/library-packs/`), not of the file nuget.org has under that version:
   `FSharp.Core 10.1.405: expected sha512 ..., got ...`. `Import.record`, `Solution.lock` and `Project.import` now take the
