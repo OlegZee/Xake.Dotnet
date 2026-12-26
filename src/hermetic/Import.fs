@@ -1023,6 +1023,12 @@ module Import =
               "    <_XakeHideNetFx Condition=\"'$(TargetFramework)' != '' and $([MSBuild]::GetTargetFrameworkIdentifier('$(TargetFramework)')) != '.NETFramework'\">false</_XakeHideNetFx>"
               "    <TargetFrameworkRootPath Condition=\"'$(_XakeHideNetFx)' == 'true'\">$(XakeNetFxReferenceRoot)</TargetFrameworkRootPath>"
               "  </PropertyGroup>"
+              // `PacksFrom = NuGet`: with the installed packs hidden, SDK 10 and later do not find which
+              // packages their own .NET version includes (`PackageOverrides.txt` of that pack) and stop the
+              // restore with NETSDK1226; only this lookup is pointed at the SDK's `packs/` again
+              "  <PropertyGroup Condition=\"'$(PrunePackageTargetingPackRoots)' == '' and '$(NetCoreTargetingPackRoot)' != '' and !Exists('$(NetCoreTargetingPackRoot)')\">"
+              "    <PrunePackageTargetingPackRoots>$([MSBuild]::NormalizeDirectory('$(MSBuildSDKsPath)', '..', '..', '..', 'packs'))</PrunePackageTargetingPackRoots>"
+              "  </PropertyGroup>"
               "</Project>"
               "" ]
 

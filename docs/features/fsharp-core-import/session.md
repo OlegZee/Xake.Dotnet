@@ -16,4 +16,4 @@ machine failed with `expected sha512`.
 
 ## Next step
 
-PR #39 into `dev`: the merge is the owner's.
+Merged (PR #39); what is left is in `tracker.md`, "Later".

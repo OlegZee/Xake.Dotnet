@@ -336,6 +336,9 @@ restore. `PacksFrom = Import.Installed` passes no such property (msbuild's defau
 before 0.8: an offline import), and a script's own `NetCoreTargetingPackRoot` in `Properties`
 wins over the default. The pack versions follow the SDK; an exact `global.json` pin fixes them.
 Switching to NuGet changes every lock with a pack reference once, on its next import.
+One thing is still read from the SDK's `packs/`: SDK 10 and later look up there which packages their own .NET version
+includes, to leave them out of the restore. The import points `PrunePackageTargetingPackRoots` at it (a value of the
+project or the script wins); without that such a project, `net10.0` under SDK 10, fails with NETSDK1226.
 
 **`FSharp.Core`: from the feed.** An F# project that names no version of `FSharp.Core` gets the one of its SDK, and the
 SDK carries a package of that version in `FSharp/library-packs/`: another file than nuget.org has, with another sha512.
