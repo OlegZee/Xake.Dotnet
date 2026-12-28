@@ -1,6 +1,6 @@
 # Brief: `Solution`, paths that read as paths
 
-Status: decided and implemented, 2026-12-28. Changes the API of 5.2.0 (`../solution-api/`, `../solution-layouts/`).
+Status: decided and implemented, 2026-12-28; parts 3 and 4 were replaced the same day, see "One rule" at the end. Changes the API of 5.2.0 (`../solution-api/`, `../solution-layouts/`).
 
 ## What a `Solution` is for
 
@@ -161,3 +161,20 @@ file, `update-locks`, `check`, `build` and a publish folder. Not tried: a root i
 
 1. The record, `$(name)`, `Configurations`, `publish`. 2. `patterns`. 3. `Project`, `target`, `path`, `importOptions`. 4. The docs, from "what it is for".
 5. `5.3.0-preview.1`; the consumer's script and `build.fsc.fsx` on it.
+
+## One rule (owner, 2026-12-28, after a trial of the above)
+
+"There must be a minimal number of rules. We avoid individual rules." The trial had 8 for 9 solutions, each said only which solution to call.
+
+- **`Solution.rules solutions`** makes one rule. Its pattern is an alternation of the masks of all solutions and kinds of file,
+  `{out/acme/{Debug,Release}/*/*.{dll,exe},...}`; the recipe takes the solution and the values from the path (`Path.matchGroups`). An alternation cannot
+  start outside the project root (`../`, `/`), so each such place gets a rule of its own.
+- Not a condition rule (`..?>`): its condition does not know the project root.
+- **`Solution.make solutions`** is that recipe, for a rule of the script's own over one file. `patterns`, `target`, `compile`, `doc`, `satellite` and
+  `publishFolder` are gone.
+- **`Satellites: SolutionProject -> string -> Recipe<_, SatelliteInputs>`** in place of a satellite rule.
+- **`Solution.project solution "Release" "App"`**: with a configuration, as every other call. It used to read the lock of the first configuration, so that a
+  packaging of Release depended on the Debug locks of all projects. The paths read nothing now; `p.Info` is a recipe and reads one lock.
+- **`Solution.projects`**; a target that lists them depends on the list of files, on no lock.
+- `importOptions` takes the place of descriptions from the mask of `Projects`.
+- The text of a path is escaped: `(x86)` in it needs no backslash, and there is no group of the script's own in it any more.

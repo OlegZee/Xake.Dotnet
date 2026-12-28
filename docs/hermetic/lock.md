@@ -1976,7 +1976,7 @@ do xakeScript {
     command "update-locks" { do! Solution.lock solution "Release" }
     command "build"        { do! Solution.build solution "Release" }
     command "publish"      { do! Solution.publish solution "Release" }
-    rules (Solution.rules solution)
+    rules (Solution.rules [ solution ])
 }
 ```
 
@@ -1989,6 +1989,7 @@ do xakeScript {
 | `Configurations` | the configurations there are; another one is an error | `Debug`, `Release` |
 | `Settings` | a recipe that gives [`Locks.Settings`](#building-from-xake-generated-locks): extra roots, versions, compiler options | nothing set |
 | `References` | solutions whose projects this one references | none |
+| `Satellites` | what goes into a satellite assembly besides the resources the lock has, by project and culture | nothing |
 | `PublishMode` | how publish folders are filled: `RunFolder.Clone` (copies where the disk cannot clone), `Link`, `Copy` | `Clone` |
 
 `$(project)`, `$(configuration)` and `$(framework)` are the names a path knows. `$(project)` is the project file's name without its
@@ -2004,11 +2005,9 @@ files are in it, nothing is trimmed or bundled ([how it is made](#run-folders)).
 | `Solution.check` | fails when a lock is missing or stale, when two projects build one file, or when a lock was written for another `Output`; warns of a lock whose project is gone; builds nothing |
 | `Solution.build` | needs every assembly, with the satellites its lock knows |
 | `Solution.publish` | needs a publish folder for every application and test project |
-| `Solution.rules` | the rules behind them: assemblies, XML docs, satellites, publish folders |
-| `Solution.patterns` | the patterns of these rules, `{ Assembly; Docs; Satellite; Publish }`, for a script that writes the rules itself |
-| `Solution.compile`, `doc`, `satellite`, `publishFolder` | the recipes of these rules |
-| `Solution.project` | a project by name: its files, folder, assembly and frameworks |
-| `Solution.target` | in such a rule: `{ Project; Configuration; Framework }` of the target |
+| `Solution.rules` | the rule behind them, for all solutions of the script: assemblies, XML docs, satellites, publish folders |
+| `Solution.make` | what that rule does, for a rule of the script's own over one of these files |
+| `Solution.project`, `projects` | a project by name, all of them: the lock, the folders, and on request what the lock says |
 | `Solution.projectOf` | the project that builds a file named by the script |
 | `Solution.path` | a path of the solution from its values, outside a recipe too |
 | `Solution.importOptions` | the options of an `Import.record` the script makes itself |
@@ -2021,7 +2020,7 @@ files are in it, nothing is trimmed or bundled ([how it is made](#run-folders)).
   $(project), $(configuration) and $(framework)`.
 - **Another `Output` needs new locks**: a lock names the outputs of the projects it references. `check` and `build` stop
   with `the lock '...' names '...', but Solution.Output puts it in '...'; update the locks`.
-- A literal parenthesis in a path is written `\(`, as in a mask.
+- A path is a path: brackets, commas and braces in it are themselves, a wildcard is an error. `Projects` holds masks.
 
 **One output folder for all projects**: leave `$(project)` out of `Output`. The project of a file is then found in the locks, by
 configuration, framework and file name.
@@ -2033,15 +2032,32 @@ Output = "out/$(configuration)/$(framework)"       // out/Release/net8.0/App.dll
 Two projects that build the same file fail: `'A' and 'B' both build 'out/Release/net8.0/Common.dll'; add $(project) to
 Solution.Output, or rename one`. A target depends on its own lock only: a change of another lock does not rebuild it.
 
+**One rule.** `Solution.rules` takes all solutions of a script and makes one rule for their files; the path of a file tells the solution, the
+project, the configuration and the framework. (One more for each place outside the project root, `../out`.)
+
+- A file of no solution is not its business: `Neither rule nor file is found for 'out/Fast/net8.0/App.dll'`. A file under an `Output` that no project makes:
+  `no project of the solution builds 'out/Release/net8.0/X.dll'`.
+- A file two solutions make fails and names both.
+- A rule of the script for one of the files wins when its pattern has more literal text, and may do the same and more:
+
+```fsharp
+"out/Release/(framework:*)/App.exe" ..> recipe {
+    do! Solution.make [ solution ]
+    do! trace Level.Message "App is built" }
+```
+
 **A project** has its files at hand, so a script needs no functions for the paths:
 
 ```fsharp
-let! p = Solution.project solution "App"          // in the solution, then in its References
-p.Lock "Release"                                  // locks/App/Release.json
-p.Output "Release" "net8.0"                       // out/Release/net8.0/App
-p.Publish "Release" "net8.0"
-p.Assembly; p.Frameworks                          // from its lock, else from its description
-p.File; p.Folder                                  // the file of Projects; the folder of the project file
+let! p = Solution.project solution "Release" "App"      // in the solution, then in its References
+p.Lock                                                  // locks/App/Release.json
+p.Output "net8.0"; p.Publish "net8.0"                   // out/Release/net8.0/App, publish/Release/net8.0/App
+p.Name; p.Configuration; p.File                         // the file `Projects` found
+
+let! info = p.Info                                      // reads the lock, else the description: the target depends on it
+info.Assembly; info.Frameworks; info.Folder             // the folder of the project file
+
+let! all = Solution.projects solution "Release"         // the target depends on the list of files, on no lock
 ```
 
 Outside a recipe a path is made of its values: `Solution.path solution.Output { Project = "App"; Configuration = "Release"; Framework = "net8.0" }`.
@@ -2058,7 +2074,7 @@ let solution = { Solution.Default with Projects = ...; Settings = settings }
 ```
 
 **Two solutions, one over the other.** A project without a lock in the solution is looked up in its `References`: for publish
-folders, for the versions in `deps.json`, and when locks are written. The script lists the rules of both:
+folders, for the versions in `deps.json`, and when locks are written. The rule is for both:
 
 ```fsharp
 let tools = {
@@ -2069,14 +2085,13 @@ let tools = {
         Publish    = "publish/$(configuration)/tools/$(framework)/$(project)"
         References = [ solution ] }
 
-rules (List.collect Solution.rules [ solution; tools ])
+rules (Solution.rules [ solution; tools ])
 ```
 
 Write the locks of `solution` first. A referenced lock is read with the settings of the solution that references it, so give both the same
 roots. Give the projects of the two different names: before the first import of one, a name the other has a lock for means the other's.
 
-**Variants** (brands, editions) are a function of the script that returns a solution; the library knows nothing of them. One rule per kind of
-file serves them all: give the function a group instead of a variant's name, and take the variant out in the rule.
+**Variants** (brands, editions) are a function of the script that returns a solution; the library knows nothing of them. The rule is still one.
 
 ```fsharp
 let solutionOf brand = {
@@ -2086,41 +2101,21 @@ let solutionOf brand = {
         Output   = $"out/{brand}/$(configuration)/$(framework)"
         Publish  = $"publish/{brand}/$(configuration)/$(framework)/$(project)" }
 
-let variants = Map [ for b in [ "acme"; "globex" ] -> b, solutionOf b ]
-let files = Solution.patterns (solutionOf "(brand:{acme,globex})")
-let variant = recipe {
-    let! m = matched
-    return variants[m["brand"]] }
+let variants = [ for brand in [ "acme"; "globex" ] -> solutionOf brand ]
 
-rules [
-    files.Assembly  ..> recipe {
-        let! s = variant
-        do! Solution.compile s }
-    files.Docs      ..> recipe {
-        let! s = variant
-        do! Solution.doc s }
-    files.Satellite ..> recipe {
-        let! s = variant
-        do! Solution.satellite s SatelliteInputs.Default }
-    files.Publish   ..> recipe {
-        let! s = variant
-        do! Solution.publishFolder s }
-]
+rules (Solution.rules variants)
 ```
 
-`{brand}` is F#'s, `$(...)` the library's. The patterns are text, for `Target<...>` too: `files.Assembly` has the groups `configuration`,
-`framework`, `file` and `ext`, with `project` where `Output` has it.
+`{brand}` is F#'s, `$(...)` the library's.
 
-**One rule of your own.** Write the rules out as above, for one solution or many, and change the one. Here the translations are kept outside
-the projects:
+**Texts kept outside the projects** go into the satellite assemblies by the field `Satellites`, asked when a satellite is built. Here
+`translations/App/Strings.fr.resx` and the like:
 
 ```fsharp
-files.Satellite ..> recipe {
-    let! t = Solution.target solution
-    let name = t.Project.Name
-    let folder = "translations/" + name
-    let texts = resourceset { prefix name; basedir folder; includes "*.resx"; dynamic false }
-    do! Solution.satellite solution { SatelliteInputs.Default with Resources = [ texts ] } }
+Satellites = fun project culture -> recipe {
+    let folder = "translations/" + project.Name
+    let texts = resourceset { prefix project.Name; basedir folder; includes "*.resx"; dynamic false }
+    return { SatelliteInputs.Default with Resources = [ texts ] } }
 ```
 
 `Solution.build` asks for the satellites the locks know; cultures that exist only outside the projects are the script's to `need`.
@@ -2132,7 +2127,7 @@ asked by name, in the solution and then in its `References`; the target then dep
 "out/obfuscated/(framework:*)/(file:*).dll" ..> recipe {
     let! m = matched
     let! p = Solution.projectOf solution { Configuration = "Release"; Framework = m["framework"]; File = m["file"] + ".dll" }
-    ...                                                // p.Name = "Chart", p.Lock "Release" = "locks/Chart/Release.json"
+    ...                                                // p.Name = "Chart", p.Lock = "locks/Chart/Release.json"
 }
 ```
 
@@ -2144,7 +2139,8 @@ let! options = Solution.importOptions solution         // LockOf, OutOf, Roots, 
 let! _ = Import.record { options with Properties = [ "Brand", "Acme" ]; VersionToken = true } files
 ```
 
-It records every configuration of `Configurations`, unlike `Solution.lock`; for one, add `Configurations = [ "Release" ]`.
+It records every configuration of `Configurations`, unlike `Solution.lock`; for one, add `Configurations = [ "Release" ]`. `Import.record` writes
+descriptions too: when `Projects` is the mask of them, `projects/*/xake.project.json`, they go where it finds them, else beside the project files.
 
 ## Xake-generated locks
 

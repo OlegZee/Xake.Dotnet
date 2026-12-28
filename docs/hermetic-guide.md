@@ -119,7 +119,7 @@ do xakeScript {
     command "build"        { do! Solution.build solution "Release" }
     command "publish"      { do! Solution.publish solution "Release" }
 
-    rules (Solution.rules solution)
+    rules (Solution.rules [ solution ])
 }
 ```
 

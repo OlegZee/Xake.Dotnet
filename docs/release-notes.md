@@ -20,17 +20,20 @@ The reference: [hermetic/lock.md](hermetic/lock.md#a-solution-solution).
 | `Runs = "run/..."`, `RunMode` | `Publish = "publish/..."`, `PublishMode`; the default folder is `publish/`, delete the old `run/` |
 | `Projects = !! "a" + !! "b" -- "c"` | `Projects = [ "a"; "b"; "!c" ]` |
 | `(configuration:{Debug,Release})` | `Configurations = [ "Debug"; "Release" ]`, the default; name any other |
-| `Solution.deploy`, `Solution.runFolder` | `Solution.publish`, `Solution.publishFolder` |
-| `solution.Outputs + "/*.dll" ..> ...` | `(Solution.patterns solution).Assembly ..> ...`; `Docs`, `Satellite`, `Publish` |
-| `Solution.project solution` in a rule: `p.Name`, `p.LockFile` | `Solution.target solution`: `t.Project.Name`, `t.Project.Lock t.Configuration` |
-| `Solution.projectOf`: `p.LockFile` | the same call, `p.Lock "Release"` |
+| `Solution.deploy` | `Solution.publish` |
+| `rules (Solution.rules solution)`, `List.collect Solution.rules` | `rules (Solution.rules [ solution ])`, with all solutions of the script in the list |
+| rules of your own over `solution.Outputs` with `Solution.compile`, `doc`, `satellite`, `runFolder` | none: the one rule serves all files; `Solution.make` for a file of its own |
+| a satellite rule with `SatelliteInputs` | the field `Satellites = fun project culture -> recipe { return ... }` |
+| `Solution.project solution` in a rule | not needed; `Satellites` gets the project |
+| `Solution.projectOf`: `p.LockFile` | the same call, `p.Lock` |
 | `Solution.paths`: `LockOf`, `OutOf`, `RunOf` | `Solution.importOptions` for an import, `Solution.project` for the files of a project, `Solution.path` outside a recipe |
 
 - **`$(project)`, `$(configuration)`, `$(framework)`** in place of the groups of rule patterns. A wrong name, or a group left from 5.2.0, stops
   the script when it starts and says what to write.
-- **`Solution.patterns`**: one rule per kind of file for all variants of a solution (brands, editions). The form the docs showed,
-  `brands |> List.collect (solutionOf >> Solution.rules)`, made four or five rules for each.
-- **`Solution.project solution "App"`**: the lock, folders, assembly name and frameworks of a project, so that a script needs no functions of its own.
+- **One rule for the files of all solutions**, of all variants (brands, editions) too. The form the docs showed,
+  `brands |> List.collect (solutionOf >> Solution.rules)`, made five rules for each.
+- **`Solution.project solution "Release" "App"`, `Solution.projects`**: the lock and the folders of a project, so that a script needs no functions of its
+  own; `let! info = p.Info` for its assembly, frameworks and folder. Only `Info` makes a target depend on a lock.
 - `Projects` may start at a root of the settings: `$(Sibling)/src/*/*.csproj`.
 - `check` warns of a lock whose project is gone.
 - The log says `publish folder Release/net8.0/App: ...` where it said `run folder`, for `Locks.runFolder` too.
