@@ -43,7 +43,7 @@ type ``Solution of locked projects``() =
     member private x.Run (label: string) (s: Solution list) (body: Recipe<ExecContext, unit>) =
         xake {x.TestOptions with ProjectRoot = root; DbFileName = root </> ".xake"; FileLog = root </> (label + ".log"); ThrowOnError = true; ScriptVars = [ "CI", "off" ]; FileLogLevel = Loud} {
             want [ label ]
-            rules ((label => body) :: List.collect Solution.rules s)
+            rules ((label => body) :: (if List.isEmpty s then [] else Solution.rules s))
         }
 
     member private x.Fails (label: string) (s: Solution) (body: Recipe<ExecContext, unit>) : string =
@@ -54,13 +54,13 @@ type ``Solution of locked projects``() =
     [<TestCase("", "out/$(configuration)/$(project)", "Solution.Output = \"out/$(configuration)/$(project)\": $(framework) is missing")>]
     [<TestCase("", "out/$(cfg)/$(framework)/$(project)", "Solution.Output = \"out/$(cfg)/$(framework)/$(project)\": unknown name $(cfg); a path knows $(project), $(configuration) and $(framework)")>]
     [<TestCase("", "out/(configuration:*)/$(framework)", "write $(configuration) instead of the group (configuration:..)")>]
-    [<TestCase("", "out/(brand:{a,b})/$(configuration)/$(framework)", "the group (brand:..) is for Solution.patterns; here a value belongs in its place")>]
+    [<TestCase("", "out/*/$(configuration)/$(framework)", "a path, not a mask: it cannot have a wildcard")>]
     member _.``a wrong path fails when the script starts``(locks: string, outputs: string, message: string) =
         let s =
             { Solution.Default with
                 Lock = (if locks = "" then Solution.Default.Lock else locks)
                 Output = (if outputs = "" then Solution.Default.Output else outputs) }
-        let e = Assert.Catch(fun () -> Solution.rules s |> ignore)
+        let e = Assert.Catch(fun () -> Solution.rules [ s ] |> ignore)
         Assert.That(e.Message, Does.Contain message)
 
     /// The whole way over project files: a library with docs and a satellite, an application of .NET that
@@ -261,16 +261,22 @@ type ``Solution of locked projects``() =
         x.Run "asks" [ s ] (recipe {
             for file in [ "Acme.Core.dll"; "obfuscated/Acme.Core.dll"; "Acme.Core.xml"; "de/Acme.Core.resources.dll" ] do
                 let! p = Solution.projectOf s { Configuration = "Release"; Framework = "netstandard2.0"; File = file }
-                Assert.That((p.Name, p.Assembly, p.Lock "Release"), Is.EqualTo ("Core", "Acme.Core", "locks/Core/Release.json"), file)
-            let! app = Solution.project s "app"
-            Assert.That((app.Name, app.Assembly, app.Frameworks), Is.EqualTo ("App", "App", [ "net472" ]))
-            Assert.That(app.Output "Release" "net472", Is.EqualTo "out/Release/net472")
-            Assert.That(app.Publish "Release" "net472", Is.EqualTo "publish/Release/net472/App")
+                let! info = p.Info
+                Assert.That((p.Name, p.Configuration, info.Assembly, p.Lock), Is.EqualTo ("Core", "Release", "Acme.Core", "locks/Core/Release.json"), file)
+            let! app = Solution.project s "Release" "app"
+            Assert.That((app.Name, app.Output "net472", app.Publish "net472"), Is.EqualTo ("App", "out/Release/net472", "publish/Release/net472/App"))
             Assert.That(app.File, Does.EndWith "/src/App/App.csproj")
-            Assert.That(app.Folder, Does.EndWith "/src/App")
-            Assert.That((Assert.Catch(fun () -> app.Lock "release" |> ignore)).Message, Is.EqualTo "'release' is not a configuration of the solution (Debug, Release); name it in Solution.Configurations") })
+            let! info = app.Info
+            Assert.That((info.Assembly, info.Frameworks), Is.EqualTo ("App", [ "net472" ]))
+            Assert.That(info.Folder, Does.EndWith "/src/App")
+            // no Debug locks: the paths are there, what a lock says is not
+            let! debug = Solution.projects s "Debug"
+            Assert.That(debug |> List.map (fun p -> p.Name, p.Lock), Is.EqualTo [ "App", "locks/App/Debug.json"; "Core", "locks/Core/Debug.json"; "Other", "locks/Other/Debug.json" ])
+            let! info = debug.Head.Info
+            Assert.That(info.Folder, Does.EndWith "/src/App")
+            Assert.That((Assert.Catch(fun () -> info.Assembly |> ignore)).Message, Is.EqualTo "'App' has no lock yet ('locks/App/Debug.json'), so its assembly and frameworks are not known; update the locks") })
         Assert.That(x.Fails "asks-no-project" s (recipe {
-                        let! _ = Solution.project s "Nobody"
+                        let! _ = Solution.project s "Release" "Nobody"
                         return () }), Does.Contain "no project 'Nobody' in the solution or its References")
         Assert.That(x.Fails "asks-nobody" s (recipe {
                         let! _ = Solution.projectOf s { Configuration = "Release"; Framework = "net472"; File = "Acme.Core.dll" }
@@ -323,7 +329,7 @@ type ``Solution of locked projects``() =
         let run label dir body =
             xake {x.TestOptions with ProjectRoot = root; DbFileName = root </> ".xake"; FileLog = root </> (label + ".log"); ThrowOnError = true; ScriptVars = [ "CI", "off"; "SIBLING", dir ]; FileLogLevel = Loud} {
                 want [ label ]
-                rules ((label => body) :: Solution.rules s) }
+                rules ((label => body) :: Solution.rules [ s ]) }
         run "lock" sibling (Solution.lock s "Release")
         Assert.That(File.ReadAllText (root </> "locks/Lib/Release.json"), Does.Contain "$(Sibling)/Shared.cs")
         run "build" sibling (Solution.build s "Release")
@@ -370,14 +376,16 @@ type ``Solution of locked projects``() =
         // the script's own import and packaging: the paths of both solutions
         x.Run "asks" [ main; tools ] (recipe {
             let! p = Solution.projectOf tools { Configuration = "Release"; Framework = "netstandard2.0"; File = "Core.dll" }
-            Assert.That((p.Name, p.Lock "Release"), Is.EqualTo ("Core", "main/locks/Core/Release.json"))
-            let! core = Solution.project tools "Core"
-            Assert.That(core.Output "Release" "netstandard2.0", Is.EqualTo ("out/Release/netstandard2.0" + (if flat then "" else "/Core")))
+            Assert.That((p.Name, p.Lock), Is.EqualTo ("Core", "main/locks/Core/Release.json"))
+            let! core = Solution.project tools "Release" "Core"
+            Assert.That(core.Output "netstandard2.0", Is.EqualTo ("out/Release/netstandard2.0" + (if flat then "" else "/Core")))
             let! options = Solution.importOptions tools
             Assert.That(options.LockOf "Core" "Release", Is.EqualTo "main/locks/Core/Release.json")
             Assert.That(options.LockOf "Tool" "Release", Is.EqualTo "tools/locks/Tool/Release.json")
             Assert.That(options.LockOf "Tool" "Debug", Is.EqualTo "tools/locks/Tool/Debug.json", "no lock yet")
             Assert.That(options.Configurations, Is.EqualTo [ "Debug"; "Release" ])
+            let! ofMask = Solution.importOptions { main with Projects = [ "main/projects/*/xake.project.json"; "!main/projects/Old/*" ] }
+            Assert.That(ofMask.DescriptionOf "elsewhere/Core.csproj", Is.EqualTo "main/projects/Core/xake.project.json")
             let before = File.ReadAllText (root </> "tools/locks/Tool/Release.json")
             let! _ = Import.recordWith false { options with Configurations = [ "Release" ]; DescriptionOf = fun _ -> "tools/locks/Tool/Release/xake.project.json" } [ "tools/Tool/Tool.csproj" ]
             Assert.That(File.ReadAllText (root </> "tools/locks/Tool/Release.json"), Is.EqualTo before, "the import by hand writes what Solution.lock does") })
@@ -388,9 +396,9 @@ type ``Solution of locked projects``() =
         let message = (Assert.Catch(fun () -> x.Run "alone" [ main; alone ] (Solution.publish alone "Release"))).ToString ()
         Assert.That(message, Does.Contain "the referenced project 'Core' has no lock ('tools/locks/Core/Release.json')")
 
-    /// One rule written by the script: a satellite of texts kept outside the project.
+    /// A satellite of texts kept outside the project.
     [<Test; Category("Integration")>]
-    member x.``a satellite rule with texts of the script``([<Values(false, true)>] flat: bool) =
+    member x.``satellites with texts of the script``([<Values(false, true)>] flat: bool) =
         let resx text = sprintf "<root><resheader name=\"resmimetype\"><value>text/microsoft-resx</value></resheader><resheader name=\"version\"><value>2.0</value></resheader><data name=\"k\"><value>%s</value></data></root>" text
         write "src/Core/Core.csproj" (csproj "<TargetFramework>netstandard2.0</TargetFramework>" "")
         write "src/Core/Core.cs" "public class C { }\n"
@@ -400,39 +408,34 @@ type ``Solution of locked projects``() =
         x.Run "lock" [ s ] (Solution.lock s "Release")
         let mutable asked = []
         let satellite = "out/Release/netstandard2.0" + (if flat then "" else "/Core") + "/fr/Core.resources.dll"
-        xake {x.TestOptions with ProjectRoot = root; DbFileName = root </> ".xake"; FileLog = root </> "texts.log"; ThrowOnError = true; ScriptVars = [ "CI", "off" ]; FileLogLevel = Loud} {
-            want [ satellite ]
-            rules [
-                (Solution.patterns s).Assembly ..> Solution.compile s
-                (Solution.patterns s).Satellite ..> recipe {
-                    let! t = Solution.target s
-                    asked <- (t.Project.Name, t.Configuration, t.Framework, t.Project.Lock t.Configuration) :: asked
-                    let folder = root </> "texts" </> t.Project.Name
-                    let texts = resourceset { prefix t.Project.Name; basedir folder; includes "*.resx"; dynamic false }
-                    do! Solution.satellite s { SatelliteInputs.Default with Resources = [ texts ] } }
-            ]
-        }
-        Assert.That(asked, Is.EqualTo [ "Core", "Release", "netstandard2.0", "locks/Core/Release.json" ])
+        let texts (p: SolutionProject) (culture: string) = recipe {
+            asked <- (p.Name, p.Configuration, p.Lock, culture) :: asked
+            let folder = root </> "texts" </> p.Name
+            let texts = resourceset { prefix p.Name; basedir folder; includes "*.resx"; dynamic false }
+            return { SatelliteInputs.Default with Resources = [ texts ] } }
+        x.Run "texts" [ { s with Satellites = texts } ] (need [ satellite ])
+        Assert.That(asked, Is.EqualTo [ "Core", "Release", "locks/Core/Release.json", "fr" ])
         Assert.That(has satellite)
 
     [<Test>]
-    member _.``a path from its values, patterns from its names``() =
-        let s = { ofProjects with Output = "out/(brand:{a,b})/$(configuration)/$(framework)"; Lock = "locks/(brand:{a,b})/$(project)/$(configuration).json"
-                                  Publish = "publish/(brand:{a,b})/$(configuration)/$(framework)/$(project)" }
-        let files = Solution.patterns s
-        Assert.That(files.Assembly, Is.EqualTo "out/(brand:{a,b})/(configuration:{Debug,Release})/(framework:*)/(file:*).(ext:{dll,exe})")
-        Assert.That(files.Docs, Is.EqualTo "out/(brand:{a,b})/(configuration:{Debug,Release})/(framework:*)/(file:*).xml")
-        Assert.That(files.Satellite, Is.EqualTo "out/(brand:{a,b})/(configuration:{Debug,Release})/(framework:*)/(culture:*)/(file:*).resources.dll")
-        Assert.That(files.Publish, Is.EqualTo "publish/(brand:{a,b})/(configuration:{Debug,Release})/(framework:*)/(project:*)/.xake-run.txt")
-        Assert.That((Solution.patterns { ofProjects with Configurations = [ "Fast" ] }).Docs, Is.EqualTo "out/(configuration:Fast)/(framework:*)/(project:*)/(file:*).xml")
+    member _.``a path from its values, one rule from the paths``() =
         Assert.That(Solution.path ofProjects.Publish { Project = "App"; Configuration = "Any"; Framework = "net8.0" }, Is.EqualTo "publish/Any/net8.0/App")
-        let e = Assert.Catch(fun () -> Solution.path s.Output { Project = "App"; Configuration = "Release"; Framework = "net8.0" } |> ignore)
-        Assert.That(e.Message, Does.Contain "the group (brand:..) has no value")
+        let patterns solutions = [ for r in Solution.rules solutions do match r with FileRule ([ p ], _, _) -> yield p | _ -> () ]
+        Assert.That(patterns [ ofProjects ], Is.EqualTo [
+            "{out/{Debug,Release}/*/*/*.{dll,exe},out/{Debug,Release}/*/*/*.xml,out/{Debug,Release}/*/*/*/*.resources.dll,publish/{Debug,Release}/*/*/.xake-run.txt}" ])
+        // the text of a path is no pattern: brackets and commas are themselves
+        let odd = { ofProjects with Output = "a (x86),b/$(configuration)"; Configurations = [ "Fast" ] }
+        Assert.That((Assert.Catch(fun () -> Solution.rules [ odd ] |> ignore)).Message, Does.Contain "$(framework) is missing")
+        Assert.That(patterns [ { odd with Output = "a (x86),b/$(configuration)/$(framework)" } ] |> List.exactlyOne, Does.StartWith "{a \\(x86\\)[,]b/Fast/*/*.{dll,exe},")
+        // many solutions, one rule; one more for what lies outside the project root
+        let brand b = { ofProjects with Output = sprintf "out/%s/$(configuration)/$(framework)" b; Publish = sprintf "publish/%s/$(configuration)/$(framework)/$(project)" b }
+        Assert.That(patterns [ for i in 1 .. 9 -> brand (string i) ] |> List.length, Is.EqualTo 1)
+        Assert.That(patterns [ brand "a"; { brand "b" with Publish = "../p/$(configuration)/$(framework)/$(project)" } ] |> List.map (fun p -> p.Substring (0, 4)), Is.EqualTo [ "{out"; "../p" ])
 
-    /// Variants of one solution: one rule per kind of file, the variant a group of its path.
+    /// Variants of one solution: one rule serves the files of all of them.
     [<Test; Category("Integration")>]
-    member x.``variants: one rule per kind of file``() =
-        write "src/Core/Core.csproj" (csproj "<TargetFramework>netstandard2.0</TargetFramework>" "")
+    member x.``variants: one rule for all files``() =
+        write "src/Core/Core.csproj" (csproj "<TargetFramework>netstandard2.0</TargetFramework><GenerateDocumentationFile>true</GenerateDocumentationFile><NoWarn>CS1591</NoWarn>" "")
         write "src/Core/Core.cs" "public class C { public static int One => 1; }\n"
         write "src/App/App.csproj" (csproj "<TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType>" "<ProjectReference Include=\"../Core/Core.csproj\" />")
         write "src/App/App.cs" "public static class P { public static int Main() => C.One; }\n"
@@ -442,30 +445,61 @@ type ``Solution of locked projects``() =
                 Lock = sprintf "locks/%s/$(project)/$(configuration).json" brand
                 Output = sprintf "out/%s/$(configuration)/$(framework)" brand
                 Publish = sprintf "publish/%s/$(configuration)/$(framework)/$(project)" brand }
-        let brands = [ "acme"; "globex" ]
-        let variants = Map [ for b in brands -> b, solution b ]
-        let files = Solution.patterns (solution "(brand:{acme,globex})")
-        let variant = recipe {
-            let! m = matched
-            return variants[m["brand"]] }
-        let run label (body: Solution -> Recipe<ExecContext, unit>) =
-            xake {x.TestOptions with ProjectRoot = root; DbFileName = root </> ".xake"; FileLog = root </> (label + ".log"); ThrowOnError = true; ScriptVars = [ "CI", "off" ]; FileLogLevel = Loud} {
-                want [ label ]
-                rules [
-                    label => recipe { for b in brands do do! body variants[b] }
-                    files.Assembly ..> recipe {
-                        let! s = variant
-                        do! Solution.compile s }
-                    files.Publish ..> recipe {
-                        let! s = variant
-                        do! Solution.publishFolder s }
-                ] }
-        run "lock" (fun s -> Solution.lock s "Release")
-        run "publish" (fun s -> Solution.publish s "Release")
-        for b in brands do
+        let variants = [ solution "acme"; solution "globex" ]
+        let each body = recipe { for s in variants do do! (body s: Recipe<ExecContext, unit>) }
+        x.Run "lock" variants (each (fun s -> Solution.lock s "Release"))
+        x.Run "publish" variants (each (fun s -> Solution.publish s "Release"))
+        for b in [ "acme"; "globex" ] do
             for f in [ "App.dll"; "Core.dll" ] do Assert.That(has (sprintf "publish/%s/Release/net8.0/App/%s" b f), b + f)
-        Assert.That((Assert.Catch(fun () -> run "wrong" (fun s -> Solution.build s "Relaese"))).ToString (),
+        x.Run "docs" variants (need [ "out/acme/Release/netstandard2.0/Core.xml" ])
+        let fails label body = (Assert.Catch(fun () -> x.Run label variants body)).ToString ()
+        Assert.That(fails "wrong" (each (fun s -> Solution.build s "Relaese")),
                     Does.Contain "'Relaese' is not a configuration of the solution (Debug, Release); name it in Solution.Configurations")
+        // no file of theirs: another variant, another configuration
+        for f in [ "out/other/Release/net8.0/App.dll"; "out/acme/Fast/net8.0/App.dll" ] do
+            Assert.That(fails "nobody" (need [ f ]), Does.Contain (sprintf "Neither rule nor file is found for '%s'" f))
+        Assert.That(fails "no-project" (need [ "out/acme/Release/net8.0/X.dll" ]), Does.Contain "no project of the solution builds 'out/acme/Release/net8.0/X.dll'")
+        // two solutions with one place
+        File.Delete (root </> "out/acme/Release/net8.0/App.dll")
+        let twice = (Assert.Catch(fun () -> x.Run "twice" [ solution "acme"; { solution "globex" with Output = (solution "acme").Output } ] (need [ "out/acme/Release/net8.0/App.dll" ]))).ToString ()
+        Assert.That(twice, Does.Contain "'out/acme/Release/net8.0/App.dll' is a file of several solutions: 'App' ('locks/acme/App/Release.json'), 'App' ('locks/globex/App/Release.json')")
+
+    /// The paths of projects cost no dependency; `Info` costs that of one lock.
+    [<Test; Category("Integration")>]
+    member x.``a target depends on the locks it asks only``() =
+        for name in [ "A"; "B" ] do
+            write (sprintf "src/%s/xake.project.json" name) (description name "csharp" "*.cs" [] "")
+            write (sprintf "src/%s/C.cs" name) (sprintf "public class %s { }\n" name)
+        let s = ofDescriptions
+        x.Run "lock" [ s ] (recipe { for c in s.Configurations do do! Solution.lock s c })
+        let ran = ResizeArray<string> ()
+        let build label =
+            ran.Clear ()
+            xake {x.TestOptions with ProjectRoot = root; DbFileName = root </> ".xake"; FileLog = root </> (label + ".log"); ThrowOnError = true; ScriptVars = [ "CI", "off" ]; FileLogLevel = Loud} {
+                want [ "paths.txt"; "info.txt" ]
+                rules [
+                    "paths.txt" ..> recipe {
+                        ran.Add "paths"
+                        let! all = Solution.projects s "Release"
+                        let! target = getTargetFile ()
+                        File.WriteAllLines (File.getSysFileName target, [ for p in all -> p.Lock + " " + p.Output "netstandard2.0" ]) }
+                    "info.txt" ..> recipe {
+                        ran.Add "info"
+                        let! p = Solution.project s "Release" "A"
+                        let! info = p.Info
+                        let! target = getTargetFile ()
+                        File.WriteAllText (File.getSysFileName target, info.Assembly) }
+                ] }
+            List.ofSeq ran |> List.sort
+        let touch lock = File.AppendAllText (root </> lock, "\n")
+        Assert.That(build "first", Is.EqualTo [ "info"; "paths" ])
+        for lock in [ "locks/A/Debug.json"; "locks/B/Release.json" ] do
+            touch lock
+            Assert.That(build "other-lock", Is.Empty, lock)
+        touch "locks/A/Release.json"
+        Assert.That(build "own-lock", Is.EqualTo [ "info" ])
+        write "src/N/xake.project.json" (description "N" "csharp" "*.cs" [] "")
+        Assert.That(build "new-project", Is.EqualTo [ "paths" ])
 
     /// Masks of projects: an exclude, a root of the settings; a lock left by a project that is gone.
     [<Test; Category("Integration")>]
@@ -484,7 +518,8 @@ type ``Solution of locked projects``() =
         Assert.That([ "A"; "B"; "Old" ] |> List.map (fun n -> has (sprintf "locks/%s/Release.json" n)), Is.EqualTo [ true; true; false ])
         x.Run "build" [ s ] (recipe {
             do! Solution.build s "Release"
-            let! a = Solution.project s "A"
+            let! a = Solution.project s "Release" "A"
+            let! a = a.Info
             Assert.That(a.Folder, Is.EqualTo ((Path.GetFullPath (sibling </> "src/A")).Replace ('\\', '/'))) })
         Assert.That(has "out/Release/netstandard2.0/A/A.dll")
         Directory.Delete (sibling </> "src/B", true)
@@ -503,9 +538,9 @@ type ``Solution of locked projects``() =
         write "src/B/xake.project.json" (description "B" "fsharp" "B.fs" [ "A" ] "")
         Assert.That(x.Fails "circle" ofDescriptions (Solution.lock ofDescriptions "Release"), Does.Contain "reference each other in a circle: 'A', 'B'")
 
-    /// The rules written out, for a script that changes one.
+    /// A rule of the script's own for one of the files wins over the solution's.
     [<Test; Category("Integration")>]
-    member x.``explicit rules``() =
+    member x.``a rule of the script over one file``() =
         write "src/Lib/xake.project.json" (description "Lib" "csharp" "*.cs" [] "")
         write "src/Lib/C.cs" "public class C { }\n"
         let s = ofDescriptions
@@ -514,10 +549,11 @@ type ``Solution of locked projects``() =
         xake {x.TestOptions with ProjectRoot = root; DbFileName = root </> ".xake"; FileLog = root </> "explicit.log"; ThrowOnError = true; ScriptVars = [ "CI", "off" ]; FileLogLevel = Loud} {
             want [ "build" ]
             rules [
-                "build" => Solution.build s "Release"
-                (Solution.patterns s).Assembly ..> recipe {
+                yield "build" => Solution.build s "Release"
+                yield! Solution.rules [ s ]
+                yield "out/Release/(framework:*)/Lib/Lib.dll" ..> recipe {
                     compiled <- compiled + 1
-                    do! Solution.compile s }
+                    do! Solution.make [ s ] }
             ]
         }
         Assert.That(compiled, Is.EqualTo 1)
