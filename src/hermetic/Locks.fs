@@ -1214,7 +1214,7 @@ module Locks =
             let full (p: string) = normal (Path.GetFullPath (if Path.IsPathRooted p then p else Path.Combine (options.ProjectRoot, p)))
             let! target = getTargetFile ()
             let manifest = File.getSysFileName target
-            let what = sprintf "run folder %s/%s/%s" cfg fwk name
+            let what = sprintf "publish folder %s/%s/%s" cfg fwk name
             let entryOf (lockPath: string) (doc: Lock.Document) (f: string) =
                 match doc.Entries |> List.filter (fun e -> same e.Framework f) with
                 | [ e ] -> e
