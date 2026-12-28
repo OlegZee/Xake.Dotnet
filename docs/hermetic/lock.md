@@ -2144,6 +2144,8 @@ let! options = Solution.importOptions solution         // LockOf, OutOf, Roots, 
 let! _ = Import.record { options with Properties = [ "Brand", "Acme" ]; VersionToken = true } files
 ```
 
+It records every configuration of `Configurations`, unlike `Solution.lock`; for one, add `Configurations = [ "Release" ]`.
+
 ## Xake-generated locks
 
 The locks of project descriptions ([description.md](description.md)) are written without

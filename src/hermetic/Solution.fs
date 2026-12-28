@@ -497,7 +497,8 @@ module Solution =
 
     /// <summary>
     /// The options of an import the script makes itself, with the solution's places, roots and configurations. For what
-    /// `lock` does not ask for: msbuild properties, the version token, WPF projects after the others are built.
+    /// `lock` does not ask for: msbuild properties, the version token, WPF projects after the others are built. It records
+    /// all of `Configurations`, unless the script names fewer.
     /// <code>
     /// let! options = Solution.importOptions solution
     /// let! _ = Import.record { options with Properties = [ "Brand", "Acme" ]; VersionToken = true } files
