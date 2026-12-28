@@ -1,6 +1,6 @@
 # Brief: `Solution`, paths that read as paths
 
-Status: proposed, 2026-12-28. Nothing is implemented. Changes the API of 5.2.0 (`../solution-api/`, `../solution-layouts/`).
+Status: decided and implemented, 2026-12-28. Changes the API of 5.2.0 (`../solution-api/`, `../solution-layouts/`).
 
 ## What a `Solution` is for
 
@@ -151,11 +151,11 @@ not later.
 About 25 lines over the published 5.2.0: `$(...)` to paths and masks, both errors, `Projects` with an exclude, two variants with one rule per kind of
 file, `update-locks`, `check`, `build` and a publish folder. Not tried: a root in `Projects`, `References`, typed targets.
 
-## Decisions for the owner
+## Decisions (owner, 2026-12-28: all as proposed)
 
-1. `$(configuration)`, not `$cfg`: it ends visibly (`$(project).json`) and is what the locks have. Proposed: yes.
-2. `Configurations`, default Debug and Release. A script with another configuration has to name it. Proposed: yes.
-3. 5.3.0, the old groups refused with a hint. Proposed: yes.
+1. `$(configuration)`, not `$cfg`: it ends visibly (`$(project).json`) and is what the locks have.
+2. `Configurations`, default Debug and Release. A script with another configuration has to name it.
+3. 5.3.0, the old groups refused with a hint.
 
 ## Order
 

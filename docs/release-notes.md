@@ -6,6 +6,35 @@ was the package `Xake.Hermetic.Dotnet` (up to 0.10.0), is in
 [Xake's release notes](https://github.com/OlegZee/Xake/blob/master/docs/release-notes.md) and,
 for the hermetic part, in [docs/hermetic/history.md](hermetic/history.md).
 
+## Unreleased
+
+### `Solution` again: paths that read as paths
+
+**A script with a `Solution` of 5.2.0 changes**; it does not compile until it does. Locks and scripts without a `Solution` stay as they are.
+The reference: [hermetic/lock.md](hermetic/lock.md#a-solution-solution).
+
+| 5.2.0 | Now |
+|---|---|
+| `Locks = "locks/(project:*)/(configuration:*).json"` | `Lock = "locks/$(project)/$(configuration).json"` |
+| `Outputs = "out/(configuration:*)/(framework:*)/(project:*)"` | `Output = "out/$(configuration)/$(framework)/$(project)"` |
+| `Runs = "run/..."`, `RunMode` | `Publish = "publish/..."`, `PublishMode`; the default folder is `publish/`, delete the old `run/` |
+| `Projects = !! "a" + !! "b" -- "c"` | `Projects = [ "a"; "b"; "!c" ]` |
+| `(configuration:{Debug,Release})` | `Configurations = [ "Debug"; "Release" ]`, the default; name any other |
+| `Solution.deploy`, `Solution.runFolder` | `Solution.publish`, `Solution.publishFolder` |
+| `solution.Outputs + "/*.dll" ..> ...` | `(Solution.patterns solution).Assembly ..> ...`; `Docs`, `Satellite`, `Publish` |
+| `Solution.project solution` in a rule: `p.Name`, `p.LockFile` | `Solution.target solution`: `t.Project.Name`, `t.Project.Lock t.Configuration` |
+| `Solution.projectOf`: `p.LockFile` | the same call, `p.Lock "Release"` |
+| `Solution.paths`: `LockOf`, `OutOf`, `RunOf` | `Solution.importOptions` for an import, `Solution.project` for the files of a project, `Solution.path` outside a recipe |
+
+- **`$(project)`, `$(configuration)`, `$(framework)`** in place of the groups of rule patterns. A wrong name, or a group left from 5.2.0, stops
+  the script when it starts and says what to write.
+- **`Solution.patterns`**: one rule per kind of file for all variants of a solution (brands, editions). The form the docs showed,
+  `brands |> List.collect (solutionOf >> Solution.rules)`, made four or five rules for each.
+- **`Solution.project solution "App"`**: the lock, folders, assembly name and frameworks of a project, so that a script needs no functions of its own.
+- `Projects` may start at a root of the settings: `$(Sibling)/src/*/*.csproj`.
+- `check` warns of a lock whose project is gone.
+- The log says `publish folder Release/net8.0/App: ...` where it said `run folder`, for `Locks.runFolder` too.
+
 ## 5.2.0 (2026-12-26)
 
 A build from locks is described once, in a `Solution`, and its locks hold on a clean machine in more cases. The engine range is

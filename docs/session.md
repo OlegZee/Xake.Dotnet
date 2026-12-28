@@ -94,6 +94,7 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Feature folders
 
+- `docs/features/solution-paths/`: `Solution` with `$(project)` in its paths, `publish`, patterns for variants, after 5.2.0; changes its API.
 - `docs/features/fsc-solution/`: `build.fsc.fsx` on 5.2.0 and `Solution`, after the release.
 - Released in 5.2.0 (2026-12-26): `docs/features/solution-api/`, `solution-layouts/`,
   `lock-masks/`, `mask-escapes/`, `fsharp-core-import/`, `import-prune-data/`, `release-5.2.0/`. What is open is in their
