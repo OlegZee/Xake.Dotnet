@@ -378,7 +378,7 @@ type ``Run folders``() =
         // again, as for any input whose time moved), the others are untouched
         File.SetLastWriteTimeUtc ("console/data/input.txt", DateTime.UtcNow.AddMinutes 1.0)
         script x.TestOptions "deploy-rerun" [ "deploy" ]
-        Assert.That(File.ReadAllText "deploy-rerun.log", Does.Match "run folder Release/net8.0/console: \\d+ files \\(\\d+ link\\), 0 placed, \\d+ unchanged, 0 removed")
+        Assert.That(File.ReadAllText "deploy-rerun.log", Does.Match "publish folder Release/net8.0/console: \\d+ files \\(\\d+ link\\), 0 placed, \\d+ unchanged, 0 removed")
         let naming (m: string) = (File.ReadAllText m).Contains "data/input.txt"
         Assert.That(state () |> List.filter (fst >> naming >> not), Is.EqualTo (before |> List.filter (fst >> naming >> not)))
         Assert.That(state () |> List.filter (fst >> naming), Is.Not.EqualTo (before |> List.filter (fst >> naming)))

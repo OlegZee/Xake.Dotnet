@@ -6,6 +6,38 @@ was the package `Xake.Hermetic.Dotnet` (up to 0.10.0), is in
 [Xake's release notes](https://github.com/OlegZee/Xake/blob/master/docs/release-notes.md) and,
 for the hermetic part, in [docs/hermetic/history.md](hermetic/history.md).
 
+## Unreleased
+
+### `Solution` again: paths that read as paths
+
+**A script with a `Solution` of 5.2.0 changes**; it does not compile until it does. Locks and scripts without a `Solution` stay as they are.
+The reference: [hermetic/lock.md](hermetic/lock.md#a-solution-solution).
+
+| 5.2.0 | Now |
+|---|---|
+| `Locks = "locks/(project:*)/(configuration:*).json"` | `Lock = "locks/$(project)/$(configuration).json"` |
+| `Outputs = "out/(configuration:*)/(framework:*)/(project:*)"` | `Output = "out/$(configuration)/$(framework)/$(project)"` |
+| `Runs = "run/..."`, `RunMode` | `Publish = "publish/..."`, `PublishMode`; the default folder is `publish/`, delete the old `run/` |
+| `Projects = !! "a" + !! "b" -- "c"` | `Projects = [ "a"; "b"; "!c" ]` |
+| `(configuration:{Debug,Release})` | `Configurations = [ "Debug"; "Release" ]`, the default; name any other |
+| `Solution.deploy` | `Solution.publish` |
+| `rules (Solution.rules solution)`, `List.collect Solution.rules` | `rules (Solution.rules [ solution ])`, with all solutions of the script in the list |
+| rules of your own over `solution.Outputs` with `Solution.compile`, `doc`, `satellite`, `runFolder` | none: the one rule serves all files; `Solution.make` for a file of its own |
+| a satellite rule with `SatelliteInputs` | the field `Satellites = fun project culture -> recipe { return ... }` |
+| `Solution.project solution` in a rule | not needed; `Satellites` gets the project |
+| `Solution.projectOf`: `p.LockFile` | the same call, `p.Lock` |
+| `Solution.paths`: `LockOf`, `OutOf`, `RunOf` | `Solution.importOptions` for an import, `Solution.project` for the files of a project, `Solution.path` outside a recipe |
+
+- **`$(project)`, `$(configuration)`, `$(framework)`** in place of the groups of rule patterns. A wrong name, or a group left from 5.2.0, stops
+  the script when it starts and says what to write.
+- **One rule for the files of all solutions**, of all variants (brands, editions) too. The form the docs showed,
+  `brands |> List.collect (solutionOf >> Solution.rules)`, made five rules for each.
+- **`Solution.project solution "Release" "App"`, `Solution.projects`**: the lock and the folders of a project, so that a script needs no functions of its
+  own; `let! info = p.Info` for its assembly, frameworks and folder. Only `Info` makes a target depend on a lock.
+- `Projects` may start at a root of the settings: `$(Sibling)/src/*/*.csproj`.
+- `check` warns of a lock whose project is gone.
+- The log says `publish folder Release/net8.0/App: ...` where it said `run folder`, for `Locks.runFolder` too.
+
 ## 5.2.0 (2026-12-26)
 
 A build from locks is described once, in a `Solution`, and its locks hold on a clean machine in more cases. The engine range is

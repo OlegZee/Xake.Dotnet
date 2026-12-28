@@ -99,16 +99,17 @@ source changes, or on CI, where everything is built. To check at any time, resol
 
 ## 2. A solution
 
-Since 5.2.0. For an older version, see
-[the guide before `Solution`](https://github.com/OlegZee/Xake.Dotnet/blob/466b0a1/docs/hermetic-guide.md#2-a-solution-of-project-files).
+Projects that reference each other, and one answer to where each of them has its files. As of 5.3.0; the guides of
+[5.2.0](https://github.com/OlegZee/Xake.Dotnet/blob/v5.2.0/docs/hermetic-guide.md#2-a-solution) and of
+[older versions](https://github.com/OlegZee/Xake.Dotnet/blob/466b0a1/docs/hermetic-guide.md#2-a-solution-of-project-files).
 
 ```fsharp
 let solution = {
     Solution.Default with
-        Projects = !! "src/*/*.csproj" + !! "src/*/*.fsproj"
-        Locks    = "locks/(project:*)/(configuration:*).json"
-        Outputs  = "out/(configuration:*)/(framework:*)/(project:*)"
-        Runs     = "run/(configuration:*)/(framework:*)/(project:*)" }
+        Projects = [ "src/*/*.csproj"; "src/*/*.fsproj" ]
+        Lock     = "locks/$(project)/$(configuration).json"
+        Output   = "out/$(configuration)/$(framework)/$(project)"
+        Publish  = "publish/$(configuration)/$(framework)/$(project)" }
 
 do xakeScript {
     "main" <== [ "build" ]
@@ -116,9 +117,9 @@ do xakeScript {
     command "update-locks" { do! Solution.lock solution "Release" }
     command "check-locks"  { do! Solution.check solution "Release" }
     command "build"        { do! Solution.build solution "Release" }
-    command "deploy"       { do! Solution.deploy solution "Release" }
+    command "publish"      { do! Solution.publish solution "Release" }
 
-    rules (Solution.rules solution)
+    rules (Solution.rules [ solution ])
 }
 ```
 
@@ -126,16 +127,16 @@ do xakeScript {
 
 | Field | The place of |
 |---|---|
-| `Locks` | a project's lock; it holds all frameworks of the project |
-| `Outputs` | the folder of an assembly, with its docs and satellites |
-| `Runs` | the folder to start an application or a test project from |
+| `Lock` | a project's lock; it holds all frameworks of the project |
+| `Output` | the folder of an assembly, with its docs and satellites |
+| `Publish` | the folder to start an application or a test project from, with the files of its packages |
 
-All assemblies in one folder? Leave `(project:*)` out of `Outputs`.
+All assemblies in one folder? Leave `$(project)` out of `Output`. A configuration besides Debug and Release is named in `Configurations`.
 
 ```bash
 dotnet fsi build.fsx -- -- update-locks   # asks msbuild, writes the locks
 dotnet fsi build.fsx -- -- build          # compiles from the locks, no msbuild
-dotnet fsi build.fsx -- -- deploy         # run/Release/net8.0/App/App.dll and all it needs
+dotnet fsi build.fsx -- -- publish        # publish/Release/net8.0/App/App.dll and all it needs
 ```
 
 **Commit** the project files and `locks/`, with the `*.files` folders in it. The build reads the locks and the list of
@@ -189,7 +190,7 @@ the solution, a project file among them if you like. All fields: [description.md
 The script is that of section 2 with two lines of its own:
 
 ```fsharp
-Projects = !! "src/*/xake.project.json"      // or added to the project files
+Projects = [ "src/*/xake.project.json" ]     // or added to the project files
 ```
 
 ```fsharp
