@@ -6,9 +6,12 @@ was the package `Xake.Hermetic.Dotnet` (up to 0.10.0), is in
 [Xake's release notes](https://github.com/OlegZee/Xake/blob/master/docs/release-notes.md) and,
 for the hermetic part, in [docs/hermetic/history.md](hermetic/history.md).
 
-## Unreleased
+## 5.3.0 (2026-12-29)
 
-### `Solution` again: paths that read as paths
+`Solution`, new in 5.2.0, says where files are in plain paths, and one rule makes the files of all solutions of a script. **It breaks scripts that
+have a `Solution`**, and nothing else: that API was three days old. The engine range is unchanged, `Xake [5.0.0, 6.0)`.
+
+### `Solution`: paths that read as paths
 
 **A script with a `Solution` of 5.2.0 changes**; it does not compile until it does. Locks and scripts without a `Solution` stay as they are.
 The reference: [hermetic/lock.md](hermetic/lock.md#a-solution-solution).
