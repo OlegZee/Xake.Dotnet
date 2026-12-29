@@ -21,6 +21,9 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Release state
 
+- `Xake.Dotnet` 5.3.0 (2026-12-29, `feature/release-5.3.0`, `docs/features/release-5.3.0/`): `Solution` with plain paths and one rule (PR #44), a
+  break of the API of 5.2.0. Preview on `dev`: `v5.3.0-preview.1` (`527d1fa`). The consumer's script was moved to it in a draft and
+  compared with the one on 5.2.0, on macOS and Windows: the same assemblies, satellites and imported locks.
 - `Xake.Dotnet` 5.2.0 (2026-12-26, `feature/release-5.2.0`, `docs/features/release-5.2.0/`): `Solution`, source masks in the locks
   of plain blocks, fixes of the import (PR #29-#41). Previews on `dev`: `v5.2.0-preview.1` (`3cbb409`), `-preview.2` (`4da838d`),
   `-preview.3` (`d08248c`). A consumer's script was moved to `Solution` on them and compared with the old one, on macOS and
@@ -94,8 +97,8 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Feature folders
 
-- `docs/features/solution-paths/`: `Solution` with `$(project)` in its paths, `publish`, one rule for all solutions, after 5.2.0; changes its API.
-- `docs/features/fsc-solution/`: `build.fsc.fsx` on 5.2.0 and `Solution`, after the release.
+- Released in 5.3.0 (2026-12-29): `docs/features/solution-paths/`, `release-5.3.0/`; open: the "Later" items of `solution-paths/tracker.md`.
+- `docs/features/fsc-solution/`: `build.fsc.fsx` on `Solution`; open: 5.3.0, whose API is another.
 - Released in 5.2.0 (2026-12-26): `docs/features/solution-api/`, `solution-layouts/`,
   `lock-masks/`, `mask-escapes/`, `fsharp-core-import/`, `import-prune-data/`, `release-5.2.0/`. What is open is in their
   `tracker.md`, mostly the "Later" items.

@@ -8,7 +8,16 @@
 - [x] `Solution.project` with a configuration, `projects`, `Info`; `path`, `importOptions`
 - [x] `check` warns of a lock without a project
 - [x] Tests in `SolutionTests.fs`; `hermetic/lock.md` from what a solution is for, the guide, release notes with the table of changes
-- [ ] The consumer's script on the second local package
-- [ ] PR #44 merged into `dev`
-- [ ] 5.3.0-preview.1; the consumer's script on it
-- [ ] After the release: `build.fsc.fsx` on 5.3.0; the `#r` lines of the docs
+- [x] The consumer's script on the second local package: one rule instead of seven, the same output
+- [x] PR #44 squash-merged into `dev` (`527d1fa`)
+- [x] 5.3.0-preview.1; the consumer's script on it, on macOS and Windows (59 imported files, 396 assemblies, 200 satellites: the same bytes)
+- [x] The `#r` lines of the docs (`../release-5.3.0/`)
+- [ ] After the release: `build.fsc.fsx` on 5.3.0
+
+## Later
+
+- [ ] The folder of a project without its lock: a script that picks projects by their folders depends on every lock (46 package lists of the consumer rerun
+  when a lock of another project changes; equal, nothing after them)
+- [ ] All projects with their `Info` in one call: a list expression cannot `let!`, so a script loops with a mutable list
+- [ ] `EXPLAIN_RULE` prints the whole alternation of the one rule in one line (the engine's)
+- [ ] `deps.json` versions through `References`: covered by no real script

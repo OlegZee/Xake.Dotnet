@@ -18,7 +18,7 @@ project description (`Xake.Dotnet.Description`) and `csc { project }` / `fsc { p
 both:
 
 ```fsharp
-#r "nuget: Xake.Dotnet, 5.2.0"   // brings Xake
+#r "nuget: Xake.Dotnet, 5.3.0"   // brings Xake
 
 open Xake
 open Xake.Dotnet
@@ -1960,7 +1960,7 @@ passes with `CI=true` in the environment.
 
 Projects that reference each other, and one answer to where each of them has its files (`src/hermetic/Solution.fs`). To compile
 `App` one has to know where the assembly of `Core` is, which project makes it if it is not there yet, and where its compile is
-recorded. `App` cannot answer that; the solution does, for all of them. The API below is that of 5.3.0
+recorded. `App` cannot answer that; the solution does, for all of them. The API below is that of 5.3.0 and later
 ([5.2.0](https://github.com/OlegZee/Xake.Dotnet/blob/v5.2.0/docs/hermetic/lock.md#a-solution-solution)).
 
 ```fsharp

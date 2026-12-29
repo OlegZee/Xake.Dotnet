@@ -23,7 +23,7 @@ recorded. All three can live in one script.
 Everything here is in the package `Xake.Dotnet`; the scripts start with:
 
 ```fsharp
-#r "nuget: Xake.Dotnet, 5.2.0"   // brings Xake
+#r "nuget: Xake.Dotnet, 5.3.0"   // brings Xake
 
 open Xake
 open Xake.Dotnet
@@ -99,7 +99,7 @@ source changes, or on CI, where everything is built. To check at any time, resol
 
 ## 2. A solution
 
-Projects that reference each other, and one answer to where each of them has its files. As of 5.3.0; the guides of
+Projects that reference each other, and one answer to where each of them has its files. Since 5.3.0 in this form; the guides of
 [5.2.0](https://github.com/OlegZee/Xake.Dotnet/blob/v5.2.0/docs/hermetic-guide.md#2-a-solution) and of
 [older versions](https://github.com/OlegZee/Xake.Dotnet/blob/466b0a1/docs/hermetic-guide.md#2-a-solution-of-project-files).
 
