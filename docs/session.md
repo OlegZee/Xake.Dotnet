@@ -67,7 +67,7 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 - The scripts run on Xake 5 (2026-11-21): the root's `.xake` and `.xake.fsc` are database 0.7. A
   checkout switched back to a branch on Xake 4 recreates them (Xake 4 cannot read 0.7; a full
   rebuild, no failure).
-- `build.fsx` bootstraps on `Xake 5.0.0`; `build.fsc.fsx` on `Xake 5.0.0` + `Xake.Dotnet 5.2.0`, whose `Solution` it is
+- `build.fsx` bootstraps on `Xake 5.0.0`; `build.fsc.fsx` on `Xake 5.0.0` + `Xake.Dotnet 5.3.0`, whose `Solution` it is
   (`docs/features/fsc-solution/`). `testjobs.fsx` has no `#r` of its own (loaded by both). The samples pin `Xake 5.0.0`.
 - `bump-base` needs no `LOCK_REFRESH` any more: a version the description names reaches the lock (`Locks.keptVersions`, 5.2.0).
 - The self-build stamps no assembly version (0.0.0.0; `-d VERSION` changes nothing): the descriptions have none. The
@@ -97,8 +97,9 @@ The engine's notes are in [Xake's docs/session.md](https://github.com/OlegZee/Xa
 
 ## Feature folders
 
-- Released in 5.3.0 (2026-12-29): `docs/features/solution-paths/`, `release-5.3.0/`; open: the "Later" items of `solution-paths/tracker.md`.
-- `docs/features/fsc-solution/`: `build.fsc.fsx` on `Solution`; open: 5.3.0, whose API is another.
+- Released in 5.3.0 (2026-12-29): `docs/features/solution-paths/`, `release-5.3.0/`; open: the "Later" items of
+  `solution-paths/tracker.md`, the consumer's move from the preview (`release-5.3.0/`).
+- `docs/features/fsc-solution/`: `build.fsc.fsx` on `Solution`, of 5.3.0 since 2026-12-31; open: the "Later" item of its `tracker.md`.
 - Released in 5.2.0 (2026-12-26): `docs/features/solution-api/`, `solution-layouts/`,
   `lock-masks/`, `mask-escapes/`, `fsharp-core-import/`, `import-prune-data/`, `release-5.2.0/`. What is open is in their
   `tracker.md`, mostly the "Later" items.

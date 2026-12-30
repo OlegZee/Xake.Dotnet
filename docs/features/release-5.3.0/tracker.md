@@ -6,6 +6,6 @@
 
 ## After the merge
 
-- [ ] Owner: squash-merge into `dev`, tag `v5.3.0`, `master` by `--ff-only`, a GitHub release
-- [ ] `build.fsc.fsx` on 5.3.0
+- [x] Owner: squash-merge into `dev`, tag `v5.3.0`, `master` by `--ff-only`, a GitHub release
+- [x] `build.fsc.fsx` on 5.3.0 (`docs/features/fsc-solution/`)
 - [ ] The consumer's script from the preview to 5.3.0
