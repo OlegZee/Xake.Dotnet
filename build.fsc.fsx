@@ -4,7 +4,7 @@
 // where `build` only warns: a project file changed since `import` (xake.fingerprints).
 // Bootstrap: the published packages (the exact published version, bumped only after a release lands on nuget.org).
 #r "nuget: Xake, 5.0.0"
-#r "nuget: Xake.Dotnet, 5.2.0"   // both assemblies: Xake.Dotnet and Xake.Hermetic.Dotnet
+#r "nuget: Xake.Dotnet, 5.3.0"   // both assemblies: Xake.Dotnet and Xake.Hermetic.Dotnet
 #load "testjobs.fsx"   // the test jobs, shared with build.fsx
 
 open Xake
@@ -23,9 +23,9 @@ let vars = {|
 // The engine is the published `Xake` package (a package reference in the descriptions), not a project here.
 let solution = {
     Solution.Default with
-        Projects = !! "src/*/xake.project.json"                  // beside the project files
-        Locks    = "locks/(project:*)/(configuration:*).json"
-        Outputs  = "out/(configuration:*)/(framework:*)"         // one folder: Xake.Dotnet.dll, Xake.Hermetic.Dotnet.dll
+        Projects = [ "src/*/xake.project.json" ]                 // beside the project files
+        Lock     = "locks/$(project)/$(configuration).json"
+        Output   = "out/$(configuration)/$(framework)"           // one folder: Xake.Dotnet.dll, Xake.Hermetic.Dotnet.dll
         Settings = recipe { return { Locks.Settings.Default with Versions = [ "**", vars.Version ] } } }   // one package, one version
 let projectFiles = [ "src/dotnet/Xake.Dotnet.fsproj"; "src/hermetic/Xake.Hermetic.Dotnet.fsproj" ]
 let fingerprints = "xake.fingerprints"                           // which msbuild files a description was imported from
@@ -119,5 +119,5 @@ do xake { ExecOptions.Default with DbFileName = ".xake.fsc" } {
         }
         // pack (nupkg from out/Release, no second msbuild run) comes with Package.nupkg (fsc-rework PR 8)
     ]
-    rules (Solution.rules solution)
+    rules (Solution.rules [ solution ])
 }
